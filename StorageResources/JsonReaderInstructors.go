@@ -6,8 +6,8 @@ import (
 	"path"
 	"sort"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Instructors"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Instructors"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func (s *JsonReader) ReadAllInstructors() ([]Instructors.Instructor, error) {
@@ -84,7 +84,7 @@ func json_read_all_instructors_with_time_string() ([]Instructors.InstructorWithT
 		return nil, err_project_root
 	}
 
-	instructors_json_file := path.Join(project_root, "scheduling-system-temporary-data", "instructors.json")
+	instructors_json_file := path.Join(project_root, "TuneTableTemporaryData", "instructors.json")
 	instructors_byte_data, err := os.ReadFile(instructors_json_file)
 
 	if err != nil {

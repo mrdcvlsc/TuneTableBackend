@@ -5,7 +5,7 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Instructors"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Instructors"
 )
 
 func TestInstructorTimeSlotMapSerialization(t *testing.T) {

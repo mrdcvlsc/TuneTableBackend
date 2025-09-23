@@ -4,8 +4,8 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Rooms"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Rooms"
 )
 
 func Test_Rooms_timeSlotClassCount_methods(t *testing.T) {

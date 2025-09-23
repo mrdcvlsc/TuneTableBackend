@@ -7,8 +7,8 @@ import (
 	"path"
 	"sort"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Instructors"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Instructors"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func (s *JsonWriter) CreateInstructor(new_instructor Instructors.Instructor) error {
@@ -145,7 +145,7 @@ func json_save_all_instructors_with_time_string(instructors []Instructors.Instru
 		return err_project_root
 	}
 
-	instructors_json_file := path.Join(project_root, "scheduling-system-temporary-data", "instructors.json")
+	instructors_json_file := path.Join(project_root, "TuneTableTemporaryData", "instructors.json")
 
 	sort.Slice(instructors, func(i, j int) bool {
 		return instructors[i].InstructorID < instructors[j].InstructorID

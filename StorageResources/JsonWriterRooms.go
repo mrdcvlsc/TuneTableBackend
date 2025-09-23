@@ -8,8 +8,8 @@ import (
 	"path"
 	"sort"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Rooms"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Rooms"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func (s *JsonWriter) CreateRoom(new_room Rooms.Room) error {
@@ -170,7 +170,7 @@ func json_save_all_rooms(rooms []Rooms.Room) error {
 		return err_project_root
 	}
 
-	rooms_json_file := path.Join(project_root, "scheduling-system-temporary-data", "rooms.json")
+	rooms_json_file := path.Join(project_root, "TuneTableTemporaryData", "rooms.json")
 
 	sort.Slice(rooms, func(i, j int) bool {
 		return rooms[i].RoomID < rooms[j].RoomID

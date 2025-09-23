@@ -3,7 +3,7 @@ package Curriculum_test
 import (
 	"testing"
 
-	sub "github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
+	sub "github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
 )
 
 func TestSubjectDbTableItem(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/GeneticAlgorithm"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/GeneticAlgorithm"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
 )
 
 type SchedGenStatusType string

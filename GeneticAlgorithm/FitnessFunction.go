@@ -5,9 +5,9 @@ package GeneticAlgorithm
 import (
 	"math"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
 )
 
 const PREFERRED_MAX_CLASS_HOUR_PER_DAY float64 = 10.0

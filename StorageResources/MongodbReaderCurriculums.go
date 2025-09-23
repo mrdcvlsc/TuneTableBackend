@@ -5,7 +5,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )

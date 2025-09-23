@@ -10,13 +10,13 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/contrib/static"
 	"github.com/gin-gonic/gin"
-	"github.com/mrdcvlsc/scheduling-system-backend/Auth"
-	"github.com/mrdcvlsc/scheduling-system-backend/RouteGlobals"
-	"github.com/mrdcvlsc/scheduling-system-backend/Routes/RoutesV1"
-	"github.com/mrdcvlsc/scheduling-system-backend/Routes/RoutesV2"
-	"github.com/mrdcvlsc/scheduling-system-backend/StorageResources"
-	"github.com/mrdcvlsc/scheduling-system-backend/StorageSchedule"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Auth"
+	"github.com/mrdcvlsc/TuneTableBackend/RouteGlobals"
+	"github.com/mrdcvlsc/TuneTableBackend/Routes/RoutesV1"
+	"github.com/mrdcvlsc/TuneTableBackend/Routes/RoutesV2"
+	"github.com/mrdcvlsc/TuneTableBackend/StorageResources"
+	"github.com/mrdcvlsc/TuneTableBackend/StorageSchedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func main() {

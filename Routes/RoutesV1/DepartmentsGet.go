@@ -5,9 +5,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Departments"
-	"github.com/mrdcvlsc/scheduling-system-backend/RouteGlobals"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Departments"
+	"github.com/mrdcvlsc/TuneTableBackend/RouteGlobals"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 type CurriculumMicroData struct {

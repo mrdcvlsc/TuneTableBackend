@@ -12,41 +12,40 @@ uml: project_uml.puml
 project_uml.puml:
 	@echo Generating UML...
 	@echo using: https://github.com/jfeliu007/goplantuml
-	rm project_uml.puml
 	@goplantuml -recursive -show-aggregations -show-aliases -show-compositions -show-connection-labels -show-implementations -aggregate-private-members ./ > project_uml.puml
 
 devr_local:
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 
 devr:
 	@echo Download Test Data
-	rm -rf scheduling-system-temporary-data
-	gh release --repo github.com/mrdcvlsc/scheduling-system-temporary-data download --archive zip --clobber
-	unzip scheduling-system-temporary-data-tmp-data-v*.zip -d ./ -x '*.py' '*.md' '*.git*' '*/makefile'
-	mv scheduling-system-temporary-data-tmp-data-v*/ scheduling-system-temporary-data
-	rm scheduling-system-temporary-data-tmp-data-v*.zip
-	zip -r scheduling-system-temporary-data.zip scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	gh release --repo github.com/mrdcvlsc/TuneTableTemporaryData download --archive zip --clobber
+	unzip TuneTableTemporaryData-tmp-data-v*.zip -d ./ -x '*.py' '*.md' '*.git*' '*/makefile'
+	mv TuneTableTemporaryData-tmp-data-v*/ TuneTableTemporaryData
+	rm TuneTableTemporaryData-tmp-data-v*.zip
+	zip -r TuneTableTemporaryData.zip TuneTableTemporaryData
 
 # old download temp data
-# gh release --repo github.com/mrdcvlsc/scheduling-system-temporary-data download --pattern *.zip --clobber
-# rm -rf scheduling-system-temporary-data
-# mkdir scheduling-system-temporary-data
-# unzip release.zip -d ./scheduling-system-temporary-data
+# gh release --repo github.com/mrdcvlsc/TuneTableTemporaryData download --pattern *.zip --clobber
+# rm -rf TuneTableTemporaryData
+# mkdir TuneTableTemporaryData
+# unzip release.zip -d ./TuneTableTemporaryData
 
 frontend:
 	@echo Download Frontend
-	gh release --repo github.com/mrdcvlsc/scheduling-system-frontend download --pattern dist.zip --clobber
+	gh release --repo github.com/mrdcvlsc/TuneTableFrontend download --pattern dist.zip --clobber
 	rm -rf dist
 	mkdir dist
 	unzip dist.zip
 
 frontend_local_release:
 	rm -rf dist
-	sed -i 's/const DEV = true/const DEV = false/' ../scheduling-system-frontend/src/js/basics.js
-	cd ../scheduling-system-frontend && npm run build && cp -R dist ../scheduling-system-backend
-	sed -i 's/const DEV = false/const DEV = true/' ../scheduling-system-frontend/src/js/basics.js
+	sed -i 's/const DEV = true/const DEV = false/' ../TuneTableFrontend/src/js/basics.js
+	cd ../TuneTableFrontend && npm run build && cp -R dist ../TuneTableBackend
+	sed -i 's/const DEV = false/const DEV = true/' ../TuneTableFrontend/src/js/basics.js
 
 clean:
 	go clean -testcache
@@ -57,77 +56,77 @@ test:
 	go clean -testcache
 	echo "running generate schedule test encoding individual"
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run TestEstimateResourceAvailabilityFirstSem ./GeneticAlgorithm -timeout 0
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run TestEstimateResourceAvailabilitySecondSem ./GeneticAlgorithm -timeout 0
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run TestNewPopulationFirstSem ./GeneticAlgorithm -timeout 0
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run TestNewPopulationSecondSem ./GeneticAlgorithm -timeout 0
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run TestNewPopulation1stSemWithDepartmentSelection ./GeneticAlgorithm -timeout 0
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run TestNewPopulation2ndSemWithDepartmentSelection ./GeneticAlgorithm -timeout 0
 
 	echo "running test resource methods"
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run Test ./Resources/Curriculum -timeout 0
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run Test ./Resources/Instructors -timeout 0
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run Test ./Resources/Rooms -timeout 0
 
 	echo "running test schedule data structures"
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run Test ./Schedule -timeout 0
 
 	echo "running test persistence methods"
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run Test ./StorageResources -timeout 0
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run Test ./StorageSchedule -timeout 0
 
 	echo "running test others"
 
-	rm -rf scheduling-system-temporary-data
-	cd ../scheduling-system-temporary-data && python unify-subjects.py && python pack.py && mv release.zip ../scheduling-system-backend
-	unzip release.zip -d ./scheduling-system-temporary-data
+	rm -rf TuneTableTemporaryData
+	cd ../TuneTableTemporaryData && python unify-subjects.py && python pack.py && mv release.zip ../TuneTableBackend
+	unzip release.zip -d ./TuneTableTemporaryData
 	go clean -testcache && go test -run Test ./Tests/schedule_datastructure_basic -timeout 0
 
 	go clean -testcache && go test -run Test ./Utils -timeout 0

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
 )
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

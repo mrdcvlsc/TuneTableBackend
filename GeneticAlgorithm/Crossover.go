@@ -9,14 +9,14 @@ import (
 	"sort"
 	"time"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Departments"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Instructors"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Rooms"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
-	"github.com/mrdcvlsc/scheduling-system-backend/StorageResources"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Departments"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Instructors"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Rooms"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/StorageResources"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 const CROSSOVER_DOMINANT_GENE int = 75 // % - percentage to be likely that the dominant parent's gene will be use during crossover

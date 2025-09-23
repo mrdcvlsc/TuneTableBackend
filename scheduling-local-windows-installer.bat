@@ -3,7 +3,7 @@ SETLOCAL ENABLEDELAYEDEXPANSION
 
 REM Set your repo details
 SET github_user=mrdcvlsc
-SET github_repo=scheduling-system-backend
+SET github_repo=TuneTableBackend
 SET target=win-64-build.zip
 SET extract_dir=_temp_extract_dir
 

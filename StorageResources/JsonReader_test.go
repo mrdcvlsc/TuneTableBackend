@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/StorageResources"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/StorageResources"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 var TestPersistence StorageResources.Persistence

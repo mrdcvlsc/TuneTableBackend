@@ -1,9 +1,9 @@
 package GeneticAlgorithm
 
 import (
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
 )
 
 type IterReturnType int

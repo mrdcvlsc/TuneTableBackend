@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mrdcvlsc/scheduling-system-backend/Auth"
-	"github.com/mrdcvlsc/scheduling-system-backend/GeneticAlgorithm"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/RouteGlobals"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Auth"
+	"github.com/mrdcvlsc/TuneTableBackend/GeneticAlgorithm"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/RouteGlobals"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
 )
 
 const MAX_GENETIC_ALGORITHM_RETRY int = 3

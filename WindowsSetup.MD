@@ -25,18 +25,18 @@ mkdir scheduling-system
 cd scheduling-system
 
 REM clone the backend and frontend repositories
-git clone https://github.com/mrdcvlsc/scheduling-system-frontend.git
-git clone https://github.com/mrdcvlsc/scheduling-system-backend.git
+git clone https://github.com/mrdcvlsc/TuneTableFrontend.git
+git clone https://github.com/mrdcvlsc/TuneTableBackend.git
 
 REM install frontend deps
-cd scheduling-system-frontend
+cd TuneTableFrontend
 npm install
 
 REM prepare backend
-cd ..\scheduling-system-backend
+cd ..\TuneTableBackend
 
 REM copy empty data folder (requires /E to include all subfolders, /I to assume destination is a folder)
-xcopy .\scheduling-system-temporary-data-empty .\scheduling-system-temporary-data /E /I
+xcopy .\TuneTableTemporaryData-empty .\TuneTableTemporaryData /E /I
 
 REM build frontend backend
 go build -tags netgo -ldflags "-s -w" -o app.exe
@@ -46,19 +46,19 @@ rmdir /S /Q dist
 
 REM flip DEV flag to “false” in basics.js
 powershell -Command ^
-  "(Get-Content ..\scheduling-system-frontend\src\js\basics.js) -replace 'const DEV = true','const DEV = false' | Set-Content ..\scheduling-system-frontend\src\js\basics.js"
+  "(Get-Content ..\TuneTableFrontend\src\js\basics.js) -replace 'const DEV = true','const DEV = false' | Set-Content ..\TuneTableFrontend\src\js\basics.js"
 
 REM build backend
-cd ..\scheduling-system-frontend
+cd ..\TuneTableFrontend
 npm run build
-xcopy dist ..\scheduling-system-backend\dist\*.* /E /I /Y
+xcopy dist ..\TuneTableBackend\dist\*.* /E /I /Y
 
 REM restore DEV flag to “true” in basics.js
 powershell -Command ^
   "(Get-Content src\js\basics.js) -replace 'const DEV = false','const DEV = true' | Set-Content src\js\basics.js"
 
 REM go back to the backend folder
-cd ..\scheduling-system-backend
+cd ..\TuneTableBackend
 
 REM set session-only environment variables
 set GIN_MODE=debug
@@ -101,7 +101,7 @@ Open **two** CMD windows.
 ### Backend window
 
 ```bat
-cd scheduling-system\scheduling-system-backend
+cd scheduling-system\TuneTableBackend
 go build -tags netgo -ldflags "-s -w" -o app.exe
 
 REM session-only variables:
@@ -117,7 +117,7 @@ app.exe
 ### Frontend window
 
 ```bat
-cd scheduling-system\scheduling-system-frontend
+cd scheduling-system\TuneTableFrontend
 npm run dev
 ```
 

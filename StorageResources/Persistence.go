@@ -3,10 +3,10 @@ package StorageResources
 import (
 	"sync"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Departments"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Instructors"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Rooms"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Departments"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Instructors"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Rooms"
 )
 
 var SubjectMutex sync.Mutex

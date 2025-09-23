@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Rooms"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Rooms"
 )
 
 // The type that represent all of the weekly schedules of each classes / sections

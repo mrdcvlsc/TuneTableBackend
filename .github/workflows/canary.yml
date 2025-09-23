@@ -102,11 +102,11 @@ jobs:
           go clean -testcache
           env GOOS=windows GOARCH=amd64 go build -tags netgo -ldflags '-s -w' -o win-64-build/scheduling-backend.exe
           cp -r dist win-64-build
-          cp -r scheduling-system-temporary-data-empty win-64-build/scheduling-system-temporary-data
+          cp -r TuneTableTemporaryData-empty win-64-build/TuneTableTemporaryData
           zip -r win-64-build.zip win-64-build/
 
       - name: create github canary release
-        run: gh release create canary-build-v${{ github.run_number }} dist.zip scheduling-system-temporary-data.zip win-64-build.zip --title "Canary Build" --notes "canary build version number ${{ github.run_number }}" --draft=false --prerelease=false
+        run: gh release create canary-build-v${{ github.run_number }} dist.zip TuneTableTemporaryData.zip win-64-build.zip --title "Canary Build" --notes "canary build version number ${{ github.run_number }}" --draft=false --prerelease=false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

@@ -8,8 +8,8 @@ import (
 	"path"
 	"sort"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func (s *JsonWriter) CreateCurriculum(new_curriculum Curriculum.Curriculum) (uint16, error) {
@@ -138,7 +138,7 @@ func json_save_all_curriculums(curriculums []Curriculum.Curriculum) error {
 		return err_project_root
 	}
 
-	curriculums_json_file := path.Join(project_root, "scheduling-system-temporary-data", "curriculums.json")
+	curriculums_json_file := path.Join(project_root, "TuneTableTemporaryData", "curriculums.json")
 
 	sort.Slice(curriculums, func(i, j int) bool {
 		return curriculums[i].CurriculumID < curriculums[j].CurriculumID

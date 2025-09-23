@@ -3,9 +3,9 @@ package GeneticAlgorithm_test
 import (
 	"testing"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/GeneticAlgorithm"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
-	"github.com/mrdcvlsc/scheduling-system-backend/StorageResources"
+	"github.com/mrdcvlsc/TuneTableBackend/GeneticAlgorithm"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/StorageResources"
 )
 
 func TestEmptyScheduleFitness(t *testing.T) {

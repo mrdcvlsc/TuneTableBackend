@@ -6,10 +6,10 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mrdcvlsc/scheduling-system-backend/Auth"
-	"github.com/mrdcvlsc/scheduling-system-backend/GeneticAlgorithm"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Instructors"
-	"github.com/mrdcvlsc/scheduling-system-backend/RouteGlobals"
+	"github.com/mrdcvlsc/TuneTableBackend/Auth"
+	"github.com/mrdcvlsc/TuneTableBackend/GeneticAlgorithm"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Instructors"
+	"github.com/mrdcvlsc/TuneTableBackend/RouteGlobals"
 )
 
 /*

@@ -19,13 +19,13 @@ mkdir scheduling-system
 cd scheduling-system
 
 # download the frontend code
-git clone https://github.com/mrdcvlsc/scheduling-system-frontend.git
+git clone https://github.com/mrdcvlsc/TuneTableFrontend.git
 
 # download the backend code
-git clone https://github.com/mrdcvlsc/scheduling-system-backend.git
+git clone https://github.com/mrdcvlsc/TuneTableBackend.git
 
 # enter the frontend folder
-cd scheduling-system-frontend
+cd TuneTableFrontend
 
 # download frontend dependencies
 npm install
@@ -34,10 +34,10 @@ npm install
 cd ..
 
 # enter the backend folder
-cd scheduling-system-backend
+cd TuneTableBackend
 
 # initialize an empty file system persistence
-cp -r scheduling-system-temporary-data-empty scheduling-system-temporary-data
+cp -r TuneTableTemporaryData-empty TuneTableTemporaryData
 
 # build the backend code
 go build -tags netgo -ldflags '-s -w' -o app
@@ -90,7 +90,7 @@ Open two terminals.
 
 ```bash
 # enter the backend folder
-cd scheduling-system-backend
+cd TuneTableBackend
 
 # build the development server
 go build -tags netgo -ldflags '-s -w' -o app
@@ -111,7 +111,7 @@ export AUTH=off
 
 ```bash
 # enter the frontend folder
-cd scheduling-system-frontend
+cd TuneTableFrontend
 
 # run the frontend development server
 npm run dev

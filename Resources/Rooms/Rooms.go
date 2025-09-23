@@ -3,7 +3,7 @@ package Rooms
 import (
 	"fmt"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
 )
 
 // the maximum room capacity.

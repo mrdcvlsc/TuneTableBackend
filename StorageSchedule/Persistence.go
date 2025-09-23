@@ -3,7 +3,7 @@ package StorageSchedule
 import (
 	"sync"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
 )
 
 var UniSchedPersistenceMutex sync.Mutex

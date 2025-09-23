@@ -35,11 +35,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
 
       - name: View Temporary Data Tree
-        run: tree scheduling-system-temporary-data
+        run: tree TuneTableTemporaryData
 
       - name: I
         if: runner.os == 'Linux'
-        run: cat scheduling-system-temporary-data/instructors.json | sed -E 's/("FirstName":[[:space:]]*)"[^"]*"/\1"****"/g;s/("MiddleInitial":[[:space:]]*)"[^"]*"/\1"****"/g;s/("LastName":[[:space:]]*)"[^"]*"/\1"****"/g' scheduling-system-temporary-data/instructors.json
+        run: cat TuneTableTemporaryData/instructors.json | sed -E 's/("FirstName":[[:space:]]*)"[^"]*"/\1"****"/g;s/("MiddleInitial":[[:space:]]*)"[^"]*"/\1"****"/g;s/("LastName":[[:space:]]*)"[^"]*"/\1"****"/g' TuneTableTemporaryData/instructors.json
 
       - name: Unit Tests
         run: |

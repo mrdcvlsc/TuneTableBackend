@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
 )
 
 func BenchmarkRngIntnDedicated(b *testing.B) {

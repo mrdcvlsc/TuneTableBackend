@@ -9,11 +9,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Departments"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Rooms"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
-	"github.com/mrdcvlsc/scheduling-system-backend/StorageResources"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Departments"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Rooms"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/StorageResources"
 )
 
 const MAX_BASE_SCHEDULE_REPAIR_TRAIALS int = 512

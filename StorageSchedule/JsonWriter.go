@@ -5,9 +5,9 @@ import (
 	"os"
 	"path"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 type JsonWriter struct{}
@@ -24,7 +24,7 @@ func (s *JsonWriter) SaveSchedules(university_schedule Schedule.UniTimeTables, s
 
 	for semester_idx := range len(Curriculum.SEMESTER_INDEX_NAME) {
 		if semester_idx == semester {
-			saved_file = path.Join(project_root, "scheduling-system-temporary-data", fmt.Sprintf("univ-sem-%d.sched", semester_idx+1))
+			saved_file = path.Join(project_root, "TuneTableTemporaryData", fmt.Sprintf("univ-sem-%d.sched", semester_idx+1))
 			break
 		}
 	}
@@ -49,7 +49,7 @@ func (s *JsonWriter) DeleteSchedules(semester int) error {
 
 	for semester_idx := range len(Curriculum.SEMESTER_INDEX_NAME) {
 		if semester_idx == semester {
-			file_to_delete = path.Join(project_root, "scheduling-system-temporary-data", fmt.Sprintf("univ-sem-%d.sched", semester_idx+1))
+			file_to_delete = path.Join(project_root, "TuneTableTemporaryData", fmt.Sprintf("univ-sem-%d.sched", semester_idx+1))
 			break
 		}
 	}

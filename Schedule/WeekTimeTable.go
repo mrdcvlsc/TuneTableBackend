@@ -3,7 +3,7 @@ package Schedule
 import (
 	"fmt"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
 )
 
 // type for weekly schedule of a class / section.

@@ -6,8 +6,8 @@ import (
 	"path"
 	"sort"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Departments"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Departments"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func (s *JsonReader) ReadAllDepartments() ([]Departments.Department, error) {
@@ -26,7 +26,7 @@ func json_read_all_departments() ([]Departments.Department, error) {
 		return nil, err_project_root
 	}
 
-	departments_json_file := path.Join(project_root, "scheduling-system-temporary-data", "departments.json")
+	departments_json_file := path.Join(project_root, "TuneTableTemporaryData", "departments.json")
 	departments_byte_data, err := os.ReadFile(departments_json_file)
 
 	if err != nil {

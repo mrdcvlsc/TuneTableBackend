@@ -6,8 +6,8 @@ import (
 	"path"
 	"sort"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Rooms"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Rooms"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func (s *JsonReader) ReadAllRooms() ([]Rooms.Room, error) {
@@ -26,7 +26,7 @@ func json_read_all_rooms() ([]Rooms.Room, error) {
 		return nil, err_project_root
 	}
 
-	rooms_json_file := path.Join(project_root, "scheduling-system-temporary-data", "rooms.json")
+	rooms_json_file := path.Join(project_root, "TuneTableTemporaryData", "rooms.json")
 	rooms_byte_data, err := os.ReadFile(rooms_json_file)
 
 	if err != nil {

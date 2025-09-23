@@ -7,8 +7,8 @@ import (
 	"path"
 	"sort"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Departments"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Departments"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func (s *JsonWriter) CreateDepartment(new_department Departments.Department) error {
@@ -136,7 +136,7 @@ func json_save_all_departments(departments []Departments.Department) error {
 		return err_project_root
 	}
 
-	departments_json_file := path.Join(project_root, "scheduling-system-temporary-data", "departments.json")
+	departments_json_file := path.Join(project_root, "TuneTableTemporaryData", "departments.json")
 
 	sort.Slice(departments, func(i, j int) bool {
 		return departments[i].DepartmentID < departments[j].DepartmentID

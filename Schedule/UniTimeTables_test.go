@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/GeneticAlgorithm"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
-	"github.com/mrdcvlsc/scheduling-system-backend/StorageResources"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/GeneticAlgorithm"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/StorageResources"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func Test_UniTimeTablesSerializationAndDeserialization(t *testing.T) {

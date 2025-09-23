@@ -3,8 +3,8 @@ package Schedule_test
 import (
 	"testing"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Const"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Const"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
 )
 
 func Test_DayTimeTable_Availability(t *testing.T) {

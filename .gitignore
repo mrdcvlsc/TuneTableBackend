@@ -27,15 +27,15 @@ setup_env_variables.txt
 app
 
 # development sub modules
-scheduling-system-temporary-data
+TuneTableTemporaryData
 
 release.zip
 dist.zip
 [dD]ist/
-scheduling-system-temporary-data-tmp-data-v*.zip
+TuneTableTemporaryData-tmp-data-v*.zip
 [rR]elease
 
-scheduling-system-temporary-data.zip
+TuneTableTemporaryData.zip
 week-time-table-scedule-preferences.json
 *.txt
 *.zip

@@ -3,7 +3,7 @@ package schedule_datastructures_basic_test
 import (
 	"testing"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
 )
 
 func TestScheduleTypes1(t *testing.T) {

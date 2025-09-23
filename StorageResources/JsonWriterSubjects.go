@@ -7,8 +7,8 @@ import (
 	"path"
 	"sort"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func (s *JsonWriter) CreateSubject(new_subject Curriculum.Subject) error {
@@ -174,7 +174,7 @@ func json_save_all_subjects(subjects []Curriculum.Subject) error {
 		return err_project_root
 	}
 
-	subjects_json_file := path.Join(project_root, "scheduling-system-temporary-data", "all-subjects.json")
+	subjects_json_file := path.Join(project_root, "TuneTableTemporaryData", "all-subjects.json")
 
 	sort.Slice(subjects, func(i, j int) bool {
 		return subjects[i].ID < subjects[j].ID

@@ -6,8 +6,8 @@ import (
 	"path"
 	"sort"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 func (s *JsonReader) ReadAllSubjects() ([]Curriculum.Subject, error) {
@@ -26,7 +26,7 @@ func json_read_all_subjects() ([]Curriculum.Subject, error) {
 		return nil, err_project_root
 	}
 
-	subjects_json_file := path.Join(project_root, "scheduling-system-temporary-data", "all-subjects.json")
+	subjects_json_file := path.Join(project_root, "TuneTableTemporaryData", "all-subjects.json")
 	subjects_byte_data, err := os.ReadFile(subjects_json_file)
 
 	if err != nil {

@@ -1,4 +1,15 @@
 @startuml
+namespace Auth {
+    class DepartmentLoginForm << (S,Aquamarine) >> {
+        + ID uint16
+        + Code string
+        + Password string
+
+    }
+}
+
+
+
 namespace Curriculum {
     class Curriculum << (S,Aquamarine) >> {
         + CurriculumID uint16
@@ -61,8 +72,11 @@ namespace GeneticAlgorithm {
         + IsSchedIdxToSubIdToSkip <font color=blue>map</font>[uint16]<font color=blue>map</font>[uint16]bool
         + DeptIdToInstructors <font color=blue>map</font>[uint16][]Instructors.Instructor
         + DeptIdToRoomtypeToRooms <font color=blue>map</font>[uint16]<font color=blue>map</font>[uint16][]Rooms.Room
+        + IdToInstructor <font color=blue>map</font>[uint16]*Instructors.Instructor
+        + IdToRoom <font color=blue>map</font>[uint16]*Rooms.Room
 
         + MakeCopy() (*EncodingResource, error)
+        + EstimateMemoryUsageInBytes() uint64
 
     }
     class GeneticAlgorithm.IterReturnType << (T, #FF7700) >>  {
@@ -180,9 +194,11 @@ namespace Rooms {
         + Capacity uint16
         + RoomType uint16
         + Name string
+        + SharingDepartments []uint16
 
         + SetTimeSlotClassCount(day int, time_slot int, class_count uint8) 
         + IncTimeSlotClassCount(day int, time_slot int) 
+        + DecTimeSlotClassCount(day int, time_slot int) 
         + GetTimeSlotClassCount(day int, time_slot int) uint8
 
     }
@@ -201,6 +217,8 @@ namespace RouteGlobals {
     class SchedGenResult << (S,Aquamarine) >> {
         + Status SchedGenStatusType
         + Message string
+        + FitnessProgressionDepartment []float64
+        + FitnessProgressionUniversity []float64
 
     }
     class scheduleCache << (S,Aquamarine) >> {
@@ -246,9 +264,13 @@ namespace RoutesV1 {
         + TotalDepartments int
 
     }
-    class InstructorTablePage << (S,Aquamarine) >> {
-        + Instructors []Instructors.InstructorWithTimeString
-        + TotalInstructors int
+    class RoomSubjectAssignmentInfo << (S,Aquamarine) >> {
+        + SubjectCode string
+        + CourseSection string
+        + InstructorName string
+        + DayIdx uint8
+        + TimeSlotIdx uint8
+        + SubjectTimeSlots uint8
 
     }
     class RoomTablePage << (S,Aquamarine) >> {
@@ -284,7 +306,6 @@ namespace RoutesV1 {
 "RoutesV1.CurriculumMicroData""uses" o-- "RoutesV1.YearLevelMicroData"
 "RoutesV1.CurriculumTablePage""uses" o-- "RoutesV1.CurriculumPageItem"
 "RoutesV1.DepartmentTablePage""uses" o-- "Departments.Department"
-"RoutesV1.InstructorTablePage""uses" o-- "Instructors.InstructorWithTimeString"
 "RoutesV1.RoomTablePage""uses" o-- "Rooms.Room"
 "RoutesV1.SubjectTablePage""uses" o-- "Curriculum.Subject"
 
@@ -536,6 +557,7 @@ namespace StorageSchedule {
     }
     class JsonWriter << (S,Aquamarine) >> {
         + SaveSchedules(university_schedule Schedule.UniTimeTables, semester int) error
+        + DeleteSchedules(semester int) error
 
     }
     class MongoDB << (S,Aquamarine) >> {
@@ -558,6 +580,7 @@ namespace StorageSchedule {
         + Mongo *MongoDB
 
         + SaveSchedules(university_schedule Schedule.UniTimeTables, semester int) error
+        + DeleteSchedules(semester int) error
 
     }
     class Persistence << (S,Aquamarine) >> {
@@ -571,6 +594,7 @@ namespace StorageSchedule {
     }
     interface saveRepository  {
         + SaveSchedules(university_schedule Schedule.UniTimeTables, semester int) error
+        + DeleteSchedules(semester int) error
 
     }
 }

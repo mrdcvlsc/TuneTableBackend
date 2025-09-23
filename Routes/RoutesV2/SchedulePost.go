@@ -8,9 +8,9 @@ import (
 	"os"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mrdcvlsc/scheduling-system-backend/Auth"
-	"github.com/mrdcvlsc/scheduling-system-backend/Routes/RoutesV1"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Auth"
+	"github.com/mrdcvlsc/TuneTableBackend/Routes/RoutesV1"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 type WeekTimeTableSubjects []RoutesV1.SubjectAssignmentInfo

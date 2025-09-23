@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"path"
 
-	"github.com/mrdcvlsc/scheduling-system-backend/Resources/Curriculum"
-	"github.com/mrdcvlsc/scheduling-system-backend/Schedule"
-	"github.com/mrdcvlsc/scheduling-system-backend/Utils"
+	"github.com/mrdcvlsc/TuneTableBackend/Resources/Curriculum"
+	"github.com/mrdcvlsc/TuneTableBackend/Schedule"
+	"github.com/mrdcvlsc/TuneTableBackend/Utils"
 )
 
 type JsonReader struct{}
@@ -23,7 +23,7 @@ func (s *JsonReader) LoadSchedules(semester int) (Schedule.UniTimeTables, error)
 
 	for semester_idx := range Curriculum.SUPPORTED_SEMESTERS {
 		if semester_idx == semester {
-			saved_file = path.Join(project_root, "scheduling-system-temporary-data", fmt.Sprintf("univ-sem-%d.sched", semester_idx+1))
+			saved_file = path.Join(project_root, "TuneTableTemporaryData", fmt.Sprintf("univ-sem-%d.sched", semester_idx+1))
 			break
 		}
 	}
