@@ -104,8 +104,8 @@ func InitDeptSchedGenQueue() {
 //
 // return false if the department was already in the schedule generation task queue.
 func PushNewDeptToDeptSchedGenQueue(department_id_and_semester DeptSchedGenKey) bool {
-	rw_queue_mutex.RLock()
-	defer rw_queue_mutex.RUnlock()
+	rw_queue_mutex.Lock()
+	defer rw_queue_mutex.Unlock()
 
 	if slices.Contains(departments_schedule_generation_queue, department_id_and_semester) {
 		return false
@@ -119,6 +119,14 @@ func PushNewDeptToDeptSchedGenQueue(department_id_and_semester DeptSchedGenKey) 
 
 	departments_schedule_generation_queue = append(departments_schedule_generation_queue, department_id_and_semester)
 	return true
+}
+
+// return true if no department and semester is waiting in the schedule generation task queue.
+func IsSchedGenQueueEmpty() bool {
+	rw_queue_mutex.RLock()
+	defer rw_queue_mutex.RUnlock()
+
+	return len(departments_schedule_generation_queue) == 0
 }
 
 // returns only one department id mapped to a true boolean value.

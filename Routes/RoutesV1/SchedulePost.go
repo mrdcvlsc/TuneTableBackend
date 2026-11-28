@@ -20,6 +20,9 @@ const MAX_GENETIC_ALGORITHM_RETRY int = 3
 const POPULATION_SIZE = 200
 const TOTAL_GENERATION = 32
 
+// serializes "enqueue and maybe start the worker" (RequestGenerateSchedule) against
+// "queue is empty, so stop the worker" (run_schedule_generation_worker), so a request
+// can never be queued just as the worker exits and then wait forever.
 var request_gen_sched_mutex sync.Mutex
 
 /*
@@ -33,16 +36,9 @@ func RequestGenerateSchedule(ctx *gin.Context) {
 		return
 	}
 
-	request_gen_sched_mutex.Lock()
-	defer request_gen_sched_mutex.Unlock()
-
-	is_already_generating_schedules := RouteGlobals.IsGeneratingSchedule.Load()
-	RouteGlobals.IsGeneratingSchedule.Store(true)
-
 	semester, is_valid_semester_idx := IsValidParameterSemesterIndex(ctx)
 
 	if !is_valid_semester_idx {
-		RouteGlobals.IsGeneratingSchedule.Store(false)
 		return
 	}
 
@@ -51,7 +47,6 @@ func RequestGenerateSchedule(ctx *gin.Context) {
 	if err_read_departments != nil {
 		log.Print("RequestGenerateSchedule: [read-departments-error] caused by ", err_read_departments)
 		ctx.String(http.StatusInternalServerError, "we're unable to retrieve the departments right now")
-		RouteGlobals.IsGeneratingSchedule.Store(false)
 		return
 	}
 
@@ -60,17 +55,17 @@ func RequestGenerateSchedule(ctx *gin.Context) {
 	department_id, is_valid_department_id := IsValidParameterDepartmentID(ctx)
 
 	if !is_valid_department_id {
-		RouteGlobals.IsGeneratingSchedule.Store(false)
 		return
 	}
 
 	if is_allowed := Auth.IsDepartmentAllowed(ctx, uint16(department_id)); !is_allowed {
-		RouteGlobals.IsGeneratingSchedule.Store(false)
 		return
 	}
 
 	response_msg := ""
 	response_status := http.StatusAccepted
+
+	request_gen_sched_mutex.Lock()
 
 	if RouteGlobals.PushNewDeptToDeptSchedGenQueue(RouteGlobals.DeptSchedGenKey{
 		DepartmentID: uint16(department_id),
@@ -99,21 +94,42 @@ func RequestGenerateSchedule(ctx *gin.Context) {
 		response_status = http.StatusContinue
 	}
 
-	if !is_already_generating_schedules {
+	if !RouteGlobals.IsGeneratingSchedule.Load() {
+		RouteGlobals.IsGeneratingSchedule.Store(true)
 		response_msg += " the schedule generation function has started"
-		go encode_schedule()
+		go run_schedule_generation_worker()
 	} else {
 		response_msg += " the schedule generation function is already running"
 	}
+
+	request_gen_sched_mutex.Unlock()
 
 	log.Printf("GenerateSchedule: generating schedule")
 	ctx.String(response_status, response_msg)
 }
 
-func encode_schedule() {
-	RouteGlobals.IsGeneratingSchedule.Store(true)
-	defer RouteGlobals.IsGeneratingSchedule.Store(false)
+// runs encode_schedule until the queue is empty, then clears IsGeneratingSchedule
+// under request_gen_sched_mutex, so a request queued during shutdown is never lost.
+func run_schedule_generation_worker() {
+	for {
+		encode_schedule()
 
+		request_gen_sched_mutex.Lock()
+
+		if RouteGlobals.IsSchedGenQueueEmpty() {
+			RouteGlobals.IsGeneratingSchedule.Store(false)
+			request_gen_sched_mutex.Unlock()
+			return
+		}
+
+		request_gen_sched_mutex.Unlock()
+	}
+}
+
+// processes every department and semester in the schedule generation queue.
+//
+// only call this from run_schedule_generation_worker, which owns IsGeneratingSchedule.
+func encode_schedule() {
 	RouteGlobals.ReindexUniSchedMutex.Lock()
 	defer RouteGlobals.ReindexUniSchedMutex.Unlock()
 
