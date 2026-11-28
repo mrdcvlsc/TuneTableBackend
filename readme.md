@@ -23,6 +23,7 @@ You can then adjust it by hand, view it per room or instructor, and print it.
 - [Quick start (development)](#quick-start-development)
 - [Setup guides](#setup-guides)
 - [How it works](#how-it-works)
+- [HTTP API reference](API.md)
 - [Environment variables](#environment-variables)
 - [Deploying to the cloud](#deploying-to-the-cloud)
 - [Using MongoDB](#using-mongodb)
@@ -113,12 +114,13 @@ The full step-by-step guides cover both ways of running the system, plus first-t
 
 After generation, users can move individual subjects (`/v2/available_subject_moves`, `/v2/subject_move`),
 validate schedules (`/v2/validate_schedules`), and view or print them per section, room or instructor.
+Every route is documented in **[API.md](API.md)**.
 
 ### Storage
 
 | Mode | Selected by | Where data lives |
 |---|---|---|
-| JSON files (default) | `USE_DATABASE` unset | `TuneTableBackend/TuneTableTemporaryData/*.json`, with generated schedules in `univ-sem-1.sched` and `univ-sem-2.sched` |
+| JSON files (default) | `USE_DATABASE` unset | `TuneTableBackend/TuneTableTemporaryData/*.json`, with generated schedules in `univ-sem-1.sched`, `univ-sem-2.sched` and `univ-sem-3.sched` (mid-year), in the [binary format](API.md#binary-schedule-format) |
 | MongoDB | `USE_DATABASE=MongoDB` | database `gass` (see [Using MongoDB](#using-mongodb)) |
 
 > [!IMPORTANT]
