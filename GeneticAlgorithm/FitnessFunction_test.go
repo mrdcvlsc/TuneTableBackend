@@ -126,3 +126,42 @@ func TestGeneratedScheduleFitness(t *testing.T) {
 		t.Fatalf("generated schedule fitness : %f", fitness)
 	}
 }
+
+func TestClassAfter5pmFitness(t *testing.T) {
+	// time slot index 20 is 17:00 (07:00 start, 2 slots per hour).
+	const slot_5pm = 20
+
+	// monday: 07:00-11:00 and 13:00-15:00, lunch (slots 8-11) left free.
+	var before_5pm Schedule.WeekTimeTable
+
+	for _, time_slot := range []int{0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15} {
+		before_5pm[0][time_slot].SetSubjectID(1)
+	}
+
+	// same week, but the 14:30 class is moved to 17:00.
+	after_5pm := before_5pm
+	after_5pm[0][15].SetSubjectID(0)
+	after_5pm[0][slot_5pm].SetSubjectID(1)
+
+	fitness_before_5pm := GeneticAlgorithm.MeasureWeekTimeTableBasicFitness(before_5pm)
+	fitness_after_5pm := GeneticAlgorithm.MeasureWeekTimeTableBasicFitness(after_5pm)
+
+	t.Logf("classes before 5pm fitness : %f", fitness_before_5pm)
+	t.Logf("class at/after 5pm fitness : %f", fitness_after_5pm)
+
+	if fitness_before_5pm <= fitness_after_5pm {
+		t.Fatalf("week with classes only before 5pm should score higher (%f) than the same week with a class at 5pm (%f)", fitness_before_5pm, fitness_after_5pm)
+	}
+
+	// boundary: a 16:30 class (slot 19) ends at 17:00, so it is not after 5pm.
+	ends_at_5pm := before_5pm
+	ends_at_5pm[0][15].SetSubjectID(0)
+	ends_at_5pm[0][slot_5pm-1].SetSubjectID(1)
+
+	fitness_ends_at_5pm := GeneticAlgorithm.MeasureWeekTimeTableBasicFitness(ends_at_5pm)
+	t.Logf("class ending at 5pm fitness : %f", fitness_ends_at_5pm)
+
+	if fitness_ends_at_5pm != fitness_before_5pm {
+		t.Fatalf("a class ending at 5pm should not be penalized: expected %f, got %f", fitness_before_5pm, fitness_ends_at_5pm)
+	}
+}

@@ -40,10 +40,10 @@ func MeasureWeekTimeTableBasicFitness(week_sched Schedule.WeekTimeTable) float64
 		for time_slot := range Const.N_DAILY_TIME_SLOTS {
 			if week_sched[day][time_slot].GetSubjectID() > 0 {
 				day_total_hours += (1.0 / float64(Const.N_HOUR_TIME_SLOTS))
-			}
 
-			if time_slot >= 20 {
-				has_class_after_5pm = true
+				if time_slot >= 20 {
+					has_class_after_5pm = true
+				}
 			}
 
 			if (time_slot >= 8) && (time_slot <= 11) && (week_sched[day][time_slot].GetSubjectID() == 0) {
