@@ -470,7 +470,7 @@ Legend: **Login** = `IsAuthSuccess`; **Dept** = `IsDepartmentAllowed` and which 
 | GET | `/v1/curriculum_list` | `GetDepartmentCurriculumList` | | | | |
 | GET | `/v1/curriculum_load` | `GetCurriculum` | | | | |
 | POST | `/v1/curriculum_add` | `PostCurriculum` | yes | body `DepartmentID` | yes | yes |
-| PATCH | `/v1/curriculum_update` | `PatchCurriculum` | yes | stored curriculum's department (skipped if the ID is unknown) | yes | yes |
+| PATCH | `/v1/curriculum_update` | `PatchCurriculum` | yes | stored curriculum's department (`404` if the ID is unknown) | yes | yes |
 | DELETE | `/v1/curriculum_remove` | `DeleteCurriculum` | yes | stored curriculum's department | yes | yes |
 
 ### Schedules

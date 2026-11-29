@@ -1,6 +1,7 @@
 package RoutesV1
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 
@@ -71,28 +72,37 @@ func PatchCurriculum(ctx *gin.Context) {
 		return
 	}
 
-	for _, curriculum := range all_curriculums {
-		if update_curriculum.CurriculumID == curriculum.CurriculumID {
-			if is_allowed := Auth.IsDepartmentAllowed(ctx, curriculum.DepartmentID); !is_allowed {
-				return
-			}
+	// the stored curriculum gives the department to check and, through its place in the
+	// curriculum order, the position of its sections in every semester schedule
+
+	var stored_curriculum *Curriculum.Curriculum
+
+	for idx := range all_curriculums {
+		if all_curriculums[idx].CurriculumID == update_curriculum.CurriculumID {
+			stored_curriculum = &all_curriculums[idx]
+			break
 		}
 	}
 
+	if stored_curriculum == nil {
+		log.Printf("PatchCurriculum: [not-found] curriculum %d does not exist", update_curriculum.CurriculumID)
+		ctx.String(http.StatusNotFound, "that curriculum does not exist")
+		return
+	}
+
+	if is_allowed := Auth.IsDepartmentAllowed(ctx, stored_curriculum.DepartmentID); !is_allowed {
+		return
+	}
+
+	// first rebuild every semester schedule in memory, so a semester that cannot be
+	// re-indexed stops the update before any schedule is saved
+
+	var updated_semester_schedules [Curriculum.SUPPORTED_SEMESTERS]Schedule.UniTimeTables
+	var is_semester_changed [Curriculum.SUPPORTED_SEMESTERS]bool
+
 	for selected_semester := range Curriculum.SUPPORTED_SEMESTERS {
 
-		semester_total_sections := update_curriculum.GetTotalSectionsBySemester(selected_semester)
-
-		log.Printf("PatchCurriculum: total sections to be added in %s is %d", Curriculum.SEMESTER_INDEX_NAME[selected_semester], semester_total_sections)
-
-		if semester_total_sections <= 0 {
-			continue
-		}
-
-		// obtain univesity schedules for each semester
-
 		university_schedule, has_obtain := ObtainUniversityScheduleNoHorizontalValidation(ctx, selected_semester)
-		updated_university_schedule := make(Schedule.UniTimeTables, 0, len(university_schedule))
 
 		if !has_obtain {
 			return
@@ -100,94 +110,90 @@ func PatchCurriculum(ctx *gin.Context) {
 
 		log.Printf("PatchCurriculum: [read-not-modified] university schedule length for the %s : %d", Curriculum.SEMESTER_INDEX_NAME[selected_semester], len(university_schedule))
 
-		// determine all the indices of the old untouched to be update curriculum
+		// splicing a schedule that already does not line up with the curriculums would
+		// move other curriculums' time tables even further from their sections
 
+		expected_sections := Curriculum.GetTotalNumberOfSections(all_curriculums, selected_semester)
+
+		if len(university_schedule) != expected_sections {
+			index_error_msg := fmt.Sprintf(
+				"indexing error, the stored %s schedule has %d section timetables but the curriculums define %d sections, "+
+					"the curriculum was not updated so the stored schedules stay unchanged, please contact the developers",
+				Curriculum.SEMESTER_INDEX_NAME[selected_semester], len(university_schedule), expected_sections,
+			)
+
+			log.Print("PatchCurriculum: [index-mismatch] ", index_error_msg)
+			ctx.String(http.StatusConflict, index_error_msg)
+			return
+		}
+
+		// find where the curriculum's chunk of time tables starts (known even when it has no
+		// sections in this semester), and keep its current time tables by section
+
+		chunk_start := -1
+		chunk_length := 0
 		curriculum_key_to_weekly_section_sched := make(map[CurriculumSectionKey]Schedule.WeekTimeTable)
 
-		mid_starting_index := -1
-		mid_length := 0
-
-		GeneticAlgorithm.IterateSectionsWeekSchedule(university_schedule, all_curriculums, selected_semester, nil, nil,
+		GeneticAlgorithm.IterateSectionsWeekSchedule(university_schedule, all_curriculums, selected_semester,
 			func(indicies GeneticAlgorithm.IterIndices, values GeneticAlgorithm.IterValues) GeneticAlgorithm.IterReturnType {
 				if values.Curriculum.CurriculumID == update_curriculum.CurriculumID {
+					chunk_start = indicies.Usi
+				}
 
-					if mid_starting_index == -1 {
-						mid_starting_index = indicies.Usi
-					}
-
+				return GeneticAlgorithm.IterProceed
+			},
+			nil,
+			func(indicies GeneticAlgorithm.IterIndices, values GeneticAlgorithm.IterValues) GeneticAlgorithm.IterReturnType {
+				if values.Curriculum.CurriculumID == update_curriculum.CurriculumID {
 					curriculum_key_to_weekly_section_sched[CurriculumSectionKey{
 						YearLevelIndex: indicies.YearLevel,
 						SemesterIndex:  indicies.Semester,
 						SectionIndex:   indicies.Section,
 					}] = university_schedule[indicies.Usi]
 
-					mid_length++
+					chunk_length++
 				}
 
 				return GeneticAlgorithm.IterProceed
 			},
 		)
 
-		if mid_length == 0 && mid_starting_index == -1 {
-			log.Print("PatchCurriculum : [append-to-slice]")
+		updated_curriculum_schedules := rebuild_curriculum_section_schedules(update_curriculum, selected_semester, curriculum_key_to_weekly_section_sched)
 
-			updated_university_schedule = append(updated_university_schedule, university_schedule...)
-			updated_university_schedule = append(updated_university_schedule, make([]Schedule.WeekTimeTable, semester_total_sections)...)
-		} else {
-			log.Print("PatchCurriculum : [insert-to-slice]")
-
-			// partition university schedules
-
-			uni_sched_left_part, uni_sched_mid_part, uni_sched_right_part, err_midsection_split := Utils.MidSectionSplitInSlice(
-				university_schedule, mid_starting_index, mid_length,
-			)
-
-			if err_midsection_split != nil {
-				log.Print("PatchCurriculum: [mid-section-err]", err_midsection_split)
-				ctx.String(http.StatusInternalServerError, "we're unable to update the curriculum right now")
-				return
-			}
-
-			// rebuild updated curriculum's schedule chunk
-
-			updated_curriculum_schedules := make([]Schedule.WeekTimeTable, 0, len(uni_sched_mid_part))
-
-			for yl_idx, year_level := range update_curriculum.YearLevels {
-
-				if !year_level.IsActive {
-					continue
-				}
-
-				if selected_semester < 0 || selected_semester >= len(year_level.Semesters) {
-					continue // skip invalid semester index
-				}
-
-				semester := year_level.Semesters[selected_semester]
-
-				for section_idx := range semester.Sections {
-
-					week_section_sched, has_key := curriculum_key_to_weekly_section_sched[CurriculumSectionKey{
-						YearLevelIndex: yl_idx,
-						SemesterIndex:  selected_semester,
-						SectionIndex:   section_idx,
-					}]
-
-					if has_key {
-						updated_curriculum_schedules = append(updated_curriculum_schedules, week_section_sched)
-					} else {
-						updated_curriculum_schedules = append(updated_curriculum_schedules, Schedule.WeekTimeTable{})
-					}
-				}
-			}
-
-			// rebuild the university schedules
-
-			updated_university_schedule = append(updated_university_schedule, uni_sched_left_part...)
-			updated_university_schedule = append(updated_university_schedule, updated_curriculum_schedules...)
-			updated_university_schedule = append(updated_university_schedule, uni_sched_right_part...)
+		if chunk_length == 0 && len(updated_curriculum_schedules) == 0 {
+			continue // the curriculum has no sections in this semester, before or after
 		}
 
-		// save the new university schedules
+		// replace the old chunk with the rebuilt one, which may be empty
+
+		uni_sched_left_part, _, uni_sched_right_part, err_midsection_split := Utils.MidSectionSplitInSlice(
+			university_schedule, chunk_start, chunk_length,
+		)
+
+		if err_midsection_split != nil {
+			log.Print("PatchCurriculum: [mid-section-err]", err_midsection_split)
+			ctx.String(http.StatusInternalServerError, "we're unable to update the curriculum right now")
+			return
+		}
+
+		updated_university_schedule := make(Schedule.UniTimeTables, 0, len(uni_sched_left_part)+len(updated_curriculum_schedules)+len(uni_sched_right_part))
+		updated_university_schedule = append(updated_university_schedule, uni_sched_left_part...)
+		updated_university_schedule = append(updated_university_schedule, updated_curriculum_schedules...)
+		updated_university_schedule = append(updated_university_schedule, uni_sched_right_part...)
+
+		updated_semester_schedules[selected_semester] = updated_university_schedule
+		is_semester_changed[selected_semester] = true
+	}
+
+	// then save the changed semester schedules
+
+	for selected_semester := range Curriculum.SUPPORTED_SEMESTERS {
+
+		if !is_semester_changed[selected_semester] {
+			continue
+		}
+
+		updated_university_schedule := updated_semester_schedules[selected_semester]
 
 		err_save_schedules := RouteGlobals.SchedulePersistence.SaveService.SaveSchedules(updated_university_schedule, selected_semester)
 
@@ -216,4 +222,43 @@ func PatchCurriculum(ctx *gin.Context) {
 	}
 
 	ctx.String(http.StatusOK, "curriculum updated successfully")
+}
+
+// builds the curriculum's time tables for one semester, in the order IterateSectionsWeekSchedule
+// visits its sections: an existing section keeps its time table, a new section starts empty, and
+// sections that no longer exist (or belong to an inactive year level) are dropped.
+func rebuild_curriculum_section_schedules(
+	updated_curriculum Curriculum.Curriculum,
+	selected_semester int,
+	curriculum_key_to_weekly_section_sched map[CurriculumSectionKey]Schedule.WeekTimeTable,
+) []Schedule.WeekTimeTable {
+	updated_curriculum_schedules := make([]Schedule.WeekTimeTable, 0)
+
+	for yl_idx, year_level := range updated_curriculum.YearLevels {
+
+		if !year_level.IsActive {
+			continue
+		}
+
+		if selected_semester < 0 || selected_semester >= len(year_level.Semesters) {
+			continue // skip invalid semester index
+		}
+
+		for section_idx := range year_level.Semesters[selected_semester].Sections {
+
+			week_section_sched, has_key := curriculum_key_to_weekly_section_sched[CurriculumSectionKey{
+				YearLevelIndex: yl_idx,
+				SemesterIndex:  selected_semester,
+				SectionIndex:   section_idx,
+			}]
+
+			if has_key {
+				updated_curriculum_schedules = append(updated_curriculum_schedules, week_section_sched)
+			} else {
+				updated_curriculum_schedules = append(updated_curriculum_schedules, Schedule.WeekTimeTable{})
+			}
+		}
+	}
+
+	return updated_curriculum_schedules
 }

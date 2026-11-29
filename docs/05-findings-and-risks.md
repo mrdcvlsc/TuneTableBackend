@@ -21,8 +21,8 @@ code allows.
 |---|---|---|---|---|
 | V1 | Critical | Generation | A stored schedule with any clash crashed the **whole process** when a generation was requested | **fixed**, regression tests |
 | V2 | Critical | Generation | A stored schedule longer or shorter than the curricula expect crashed the process | **fixed**, regression tests |
-| V3 | High | Curricula | Setting a semester's sections to 0 shifts every later section's timetable to the wrong section | verified |
-| V4 | High | Curricula | `PATCH curriculum_update` with an unknown ID returns `400` but saves phantom sections | verified |
+| V3 | High | Curricula | Setting a semester's sections to 0 (or raising them from 0) put later sections' timetables in the wrong place | **fixed**, regression tests |
+| V4 | High | Curricula | `PATCH curriculum_update` with an unknown ID returned `400` but saved phantom sections | **fixed** with V3, regression test |
 | V5 | High | Schedule edit | A failed `subject_move` leaves a damaged timetable in the cache | verified |
 | V6 | High | Generation | Two out-of-range panics in the encoder's instructor loop (no department instructors; a designated ID that cannot be resolved). The worker's panic guard now turns them into a failed request instead of a process crash | verified (in isolation) |
 | V7 | Medium | Estimate | With one non-General department, `/v2/estimate_resources` divides by zero | verified (in isolation) |
@@ -89,19 +89,20 @@ code allows.
   `GetTotalNumberOfSections`. On a mismatch it ends the request with `internal server error`
   (`indexing error, the stored 1st semester schedule has 208 section timetables but the curriculums define 192
   sections, …`) without running the GA or saving anything. `RunGeneticAlgorithm` checks the same precondition and
-  returns an error instead of panicking. What causes the mismatch in the first place (V3, V4) is **not** fixed.
+  returns an error instead of panicking. V3 and V4, which produced such mismatches, are fixed since; a store that was
+  already misaligned still has to be reset.
 - **Regression tests**: `TestGenerateScheduleWithWrongSectionCountFailsTheRequest` (longer and shorter) in
   [`Routes/RoutesV1/SchedulePost_test.go`](../Routes/RoutesV1/SchedulePost_test.go), and
   `TestRunGeneticAlgorithmRejectsBaseScheduleWithWrongSectionCount` in
   [`GeneticAlgorithm/GeneticAlgorithm_test.go`](../GeneticAlgorithm/GeneticAlgorithm_test.go).
 
-### V3. A semester dropping to 0 sections misaligns the rest of the schedule
+### V3. A semester dropping to 0 sections misaligned the rest of the schedule (fixed)
 
-- **Where**: [`CurriculumsPatch.go#L84-L90`](../Routes/RoutesV1/CurriculumsPatch.go#L84-L90). When the updated
-  curriculum has no sections in semester `s`, the loop `continue`s, so its old timetables are never removed from the
-  stored semester schedule. The curriculum is then saved with 0 sections, and every timetable after it is one
+- **Where**: `PatchCurriculum` in [`CurriculumsPatch.go`](../Routes/RoutesV1/CurriculumsPatch.go). When the updated
+  curriculum had no sections in semester `s`, the loop `continue`d, so its old timetables were never removed from the
+  stored semester schedule. The curriculum was then saved with 0 sections, and every timetable after it was one
   curriculum-chunk out of place ([USI](02-data-model-and-structures.md#27-the-university-schedule-index-usi)).
-- **Reproduced**: BSCS's 2nd-semester sections set to 0 (`PATCH` answered `200`):
+- **Reproduced** (before the fix): BSCS's 2nd-semester sections set to 0 (`PATCH` answered `200`):
 
   | Section (semester 1) | Before | After |
   |---|---|---|
@@ -110,21 +111,31 @@ code allows.
 
   `/v2/validate_schedules` then answered `500 Indexing error`, and a generation for DAS ended with status `failed`
   (`base schedule repair error … no time slot found for BPSY 197`), because DAS sections now contained DIT classes.
-- **Related, same mechanism** (code): a curriculum that had no sections in a semester and gains some gets its new
-  timetables appended at the **end** ([`#L131-L136`](../Routes/RoutesV1/CurriculumsPatch.go#L131-L136)), which is only
-  right when it has the highest `CurriculumID`.
-- **Fix direction**: always rebuild the curriculum's chunk (remove it when the new count is 0), and compute the insert
-  position from the iterator instead of appending.
+- **Related, same mechanism**: a curriculum that had no sections in a semester and gained some got its new
+  timetables appended at the **end**, which is only right when it has the highest `CurriculumID`. The regression test
+  reproduced it: the schedule became `[C2a, empty]` instead of `[empty, C2a]`.
+- **Root cause**: the handler only knew where a curriculum's chunk starts when the old chunk was non-empty, so it
+  skipped "new count 0" and appended for "old count 0".
+- **Fix**: the chunk's start is now taken from where the curriculum begins in the walk
+  ([`CurriculumsPatch.go#L133-L165`](../Routes/RoutesV1/CurriculumsPatch.go#L133-L165)), which is known even when it
+  has no sections. The chunk is always replaced, by an empty one if needed. All three semesters are validated
+  (length must match the curricula, else `409`) and rebuilt in memory before any is saved
+  ([`#L97-L214`](../Routes/RoutesV1/CurriculumsPatch.go#L97-L214)). Stores already misaligned by the old bug are not
+  repaired: `PATCH` now refuses them with `409`, and generation with an indexing error, until the schedules are reset.
+- **Regression tests**: [`Routes/RoutesV1/CurriculumsPatch_test.go`](../Routes/RoutesV1/CurriculumsPatch_test.go).
+  Putting back either half of the old behaviour fails exactly one of them.
 
-### V4. Updating an unknown curriculum saves phantom sections
+### V4. Updating an unknown curriculum saved phantom sections (fixed with V3)
 
-- **Where**: [`CurriculumsPatch.go`](../Routes/RoutesV1/CurriculumsPatch.go). The ownership check only runs when a
-  stored curriculum has the same ID. Re-indexing then finds no existing chunk and appends the body's sections, saves all
-  three semester schedules, and only afterwards calls `UpdateCurriculum`, which fails.
-- **Reproduced**: `PATCH` with `CurriculumID: 999` → `400 error UpdateCurriculum(): curriculum 999 … does not exist`,
-  while `univ-sem-1.sched` grew from **192 to 208** sections. That state used to crash the next generation (V2);
-  generation now refuses it with an indexing error, and the phantom sections stay until the schedules are reset.
-- **Fix direction**: look the curriculum up first and answer `404`; save schedules only after the resource write succeeds.
+- **Where**: `PatchCurriculum` in [`CurriculumsPatch.go`](../Routes/RoutesV1/CurriculumsPatch.go). The ownership check
+  only ran when a stored curriculum had the same ID. Re-indexing then found no existing chunk and appended the body's
+  sections, saved all three semester schedules, and only afterwards called `UpdateCurriculum`, which failed.
+- **Reproduced** (before the fix): `PATCH` with `CurriculumID: 999` → `400 error UpdateCurriculum(): curriculum 999 …
+  does not exist`, while `univ-sem-1.sched` grew from **192 to 208** sections. That state used to crash the next
+  generation (V2).
+- **Fix**: the rewritten handler needs the stored curriculum to know where its sections live, so it looks it up first
+  and answers `404` before touching any schedule ([`#L87-L91`](../Routes/RoutesV1/CurriculumsPatch.go#L87-L91)).
+- **Regression test**: `TestPatchCurriculumRejectsUnknownCurriculumWithoutTouchingSchedules`.
 
 ### V5. A failed subject move damages the cached schedule
 
@@ -262,8 +273,8 @@ All experiments ran on the development machine with Go 1.25.1, **outside the rep
    `main_test.go` wire them, and were called through `httptest`.
 4. After the runs, `git status` in `TuneTableBackend` was clean.
 
-The V1 and V2 rows below show the behaviour **before** their fixes. Those two now have permanent regression tests that
-need no sample data (see their sections), and putting either bug back makes its test fail.
+The V1–V4 rows below show the behaviour **before** their fixes. Those four now have permanent regression tests that
+need no sample data (see their sections), and putting any of the bugs back makes its test fail.
 
 | Probe | Steps | Observed |
 |---|---|---|

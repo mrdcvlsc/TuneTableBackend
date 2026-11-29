@@ -262,27 +262,26 @@ All three routes run under the busy check and `ReindexUniSchedMutex`, and load e
 
 ### Update: `PATCH /v1/curriculum_update` ([`CurriculumsPatch.go`](../Routes/RoutesV1/CurriculumsPatch.go))
 
-For each semester `s`:
+The stored curriculum is looked up first: an unknown `CurriculumID` answers `404` before anything is touched, and
+the ownership check uses the stored department. Then every semester is rebuilt **in memory**, and only when all
+three succeed are the changed ones saved:
 
 ```mermaid
 flowchart TD
-    S([semester s]) --> A["n_new = updated.GetTotalSectionsBySemester(s)"]
-    A --> B{"n_new == 0?"}
-    B -- yes --> SKIP(["skip the semester<br/>(old timetables stay in place)"])
-    B -- no --> C["load schedule (vertical-validated)"]
-    C --> D["iterate with the OLD curricula:<br/>map (yearLevel, s, section) → timetable,<br/>mid_start = first usi, mid_len = count"]
-    D --> E{"mid_len == 0?<br/>(had no sections in s)"}
-    E -- yes --> F["append n_new empty timetables at the END"]
-    E -- no --> G["split schedule into left | mid | right"]
-    G --> H["new_mid: for each ACTIVE year level y of the update,<br/>for each section k < Sections:<br/>old timetable for (y, s, k) if present, else empty"]
-    H --> I["schedule = left + new_mid + right"]
-    F --> J["SaveSchedules + cache"]
-    I --> J
-    J --> N([next semester])
-    SKIP --> N
+    S([semester s]) --> C["load schedule (vertical-validated)"]
+    C --> L{"len == sections of the<br/>stored curricula?"}
+    L -- no --> R409(["409 indexing error<br/>(nothing saved)"])
+    L -- yes --> D["iterate with the OLD curricula:<br/>start = usi where the curriculum begins (known even with 0 sections),<br/>map (yearLevel, s, section) → timetable, len = count"]
+    D --> H["new chunk: for each ACTIVE year level y of the update,<br/>for each section k < Sections:<br/>old timetable for (y, s, k) if present, else empty"]
+    H --> E{"old len == 0 and<br/>new chunk empty?"}
+    E -- yes --> N([unchanged, next semester])
+    E -- no --> I["schedule = left + new chunk + right<br/>(the new chunk may be empty)"]
+    I --> N2([keep in memory, next semester])
 ```
 
-After the loop: `UpdateCurriculum(updated)`.
+After all three semesters: save and cache each changed schedule, then `UpdateCurriculum(updated)`.
+This replaced the original per-semester loop, which skipped semesters whose new section count was 0 and appended at
+the end when the old count was 0 (V3, [chapter 5](05-findings-and-risks.md)).
 
 ```text
 before:  [ ...left... | A1a A1b A2a A2b A2c | ...right... ]      curriculum A: year 1 has 2 sections, year 2 has 3
@@ -290,16 +289,18 @@ update:  year 1 → 3 sections, year 2 → 1 section
 after:   [ ...left... | A1a A1b  ∅  A2a   | ...right... ]      kept by (year, section) key, new ones empty, extras dropped
 ```
 
-Properties and pitfalls (several verified, see [chapter 5](05-findings-and-risks.md)):
+Properties (covered by [`CurriculumsPatch_test.go`](../Routes/RoutesV1/CurriculumsPatch_test.go)):
 
 | Case | Result |
 |---|---|
-| Section counts change, the curriculum still has sections in `s` | Correct: existing timetables keep their (year, section) key, new sections start empty, removed sections are dropped. |
-| A semester drops to **0** sections | That semester is skipped, its old timetables stay, and **every later curriculum is misaligned** (verified). |
-| A semester goes from 0 to some sections | Timetables are appended at the **end**, which is only correct if this curriculum has the highest ID. |
+| Section counts change, the curriculum still has sections in `s` | Existing timetables keep their (year, section) key, new sections start empty, removed sections are dropped. |
+| A semester drops to **0** sections | The curriculum's timetables for that semester are removed; later curricula keep their positions. Before the V3 fix the semester was skipped and every later curriculum was misaligned. |
+| A semester goes from 0 to some sections | Empty timetables are inserted at the curriculum's own position. Before the V3 fix they were appended at the end. |
 | Year levels reordered | Timetables follow the position, not the year-level name. |
-| `CurriculumID` does not exist | No ownership check runs (no stored match), re-indexing treats it as "had no sections" and appends timetables, the schedules are saved, **then** `UpdateCurriculum` fails with `400`. The stored schedules keep the phantom sections (verified). |
+| `CurriculumID` does not exist | `404`, nothing saved. Before the fix, phantom sections were saved and the request then failed with `400` (V4). |
+| A stored schedule does not line up with the curricula | `409 indexing error`, nothing saved. |
 | `DepartmentID` changed in the body | Allowed, only the stored owner is checked. Positions do not change because order is by ID. |
+| Saving fails part-way through the three semesters, or `UpdateCurriculum` fails after the saves | Still not rolled back (R8). |
 
 ### Delete: `DELETE /v1/curriculum_remove?curriculum_id` ([`CurriculumsDelete.go`](../Routes/RoutesV1/CurriculumsDelete.go))
 
