@@ -19,18 +19,18 @@ code allows.
 
 | ID | Severity | Area | Finding | Status |
 |---|---|---|---|---|
-| V1 | Critical | Generation | A stored schedule with any clash crashes the **whole process** when a generation is requested | verified |
-| V2 | Critical | Generation | A stored schedule longer than the curricula expect crashes the process during mutation | verified |
+| V1 | Critical | Generation | A stored schedule with any clash crashed the **whole process** when a generation was requested | **fixed**, regression tests |
+| V2 | Critical | Generation | A stored schedule longer or shorter than the curricula expect crashed the process | **fixed**, regression tests |
 | V3 | High | Curricula | Setting a semester's sections to 0 shifts every later section's timetable to the wrong section | verified |
 | V4 | High | Curricula | `PATCH curriculum_update` with an unknown ID returns `400` but saves phantom sections | verified |
 | V5 | High | Schedule edit | A failed `subject_move` leaves a damaged timetable in the cache | verified |
-| V6 | High | Generation | Two out-of-range panics in the encoder's instructor loop (no department instructors; a designated ID that cannot be resolved). In the worker this crashes the process | verified (in isolation) |
+| V6 | High | Generation | Two out-of-range panics in the encoder's instructor loop (no department instructors; a designated ID that cannot be resolved). The worker's panic guard now turns them into a failed request instead of a process crash | verified (in isolation) |
 | V7 | Medium | Estimate | With one non-General department, `/v2/estimate_resources` divides by zero | verified (in isolation) |
 | R1 | High | Generation | `log.Fatal` on a storage read error at generation start exits the process | code |
 | R2 | High | Auth | `subject_move` and `clear_class_schedule` let a department edit **another** department's sections | code |
 | R3 | High | Security | Plain-text passwords and the MongoDB URI are written to the log | code |
 | R4 | Medium | Auth | All reads are public even with `AUTH=enable` | code |
-| R5 | Medium | Rooms | Capacity can be lowered below current use, even during a generation, which creates the V1 condition | code |
+| R5 | Medium | Rooms | Capacity can be lowered below current use, even during a generation, which stores a clash (the V1 condition: generation now fails cleanly until the clash is fixed) | code |
 | R6 | Medium | Subjects | Subject updates behave differently in JSON and MongoDB mode, and never adjust stored schedules | code |
 | R7 | Medium | Storage | JSON schedule saves ignore write errors; some JSON resource saves return `nil` on failure | code |
 | R8 | Medium | Consistency | Multi-step writes are not transactional | code |
@@ -41,15 +41,16 @@ code allows.
 
 ## 5.2 Verified issues
 
-### V1. Generation crashes the process when the stored schedule has a clash
+### V1. Generation crashed the process when the stored schedule had a clash (fixed)
 
-- **Where**: [`Routes/RoutesV1/SchedulePost.go#L307-L331`](../Routes/RoutesV1/SchedulePost.go#L307-L331).
-  When `ObtainUniversityScheduleNoContextNoHorizontalValidation` returns an error (for example, vertical validation
-  found a clash), the error message is built from `err_gen_encoding_resource.Error()`. That variable is still `nil`,
-  so the call panics. The panic happens in the worker goroutine, which has no `recover`, so the process exits.
-- **Reproduced**: a `POST /v2/subject_move` put instructor 18 into a slot they already taught (the route does not
-  check clashes). `validate_schedules` reported `overlapping instructor time slot`. `POST /v1/generate_schedule`
-  returned `202`, then the process died:
+- **Where**: [`Routes/RoutesV1/SchedulePost.go#L364-L388`](../Routes/RoutesV1/SchedulePost.go#L364-L388).
+  When `ObtainUniversityScheduleNoContextNoHorizontalValidation` returned an error (for example, vertical validation
+  found a clash), the status message was built from `err_gen_encoding_resource.Error()`. That variable is still `nil`
+  at that point, so the call panicked. The panic happened in the worker goroutine, which had no `recover`, so the
+  process exited.
+- **Reproduced** (before the fix): a `POST /v2/subject_move` put instructor 18 into a slot they already taught (the
+  route does not check clashes). `validate_schedules` reported `overlapping instructor time slot`.
+  `POST /v1/generate_schedule` returned `202`, then the process died:
 
   ```text
   panic: runtime error: invalid memory address or nil pointer dereference
@@ -58,24 +59,41 @@ code allows.
   ```
 
 - **Other ways to reach it**: lowering a room's capacity below its current use (R5), or any write that stores a clash.
-- **Fix direction**: use `err_obtain_uni_sched_no_ctx` in both messages; add a `defer recover()` in
-  `run_schedule_generation_worker` that marks the current item as an internal error and clears `IsGeneratingSchedule`.
+- **Fix**: the message and the log line use `err_obtain_uni_sched_no_ctx`. The request now ends with
+  `internal server error` and a message such as `… caused by : server detected an invalid schedule with vertically
+  overlapping data`; the stored schedule is not touched. As a safety net for every other panic, the worker runs
+  `encode_schedule` through `encode_schedule_recovering`. It logs the panic with its stack trace, fails the request
+  being processed (or every queued request, if none had been taken yet, so the same panic cannot repeat forever), and
+  keeps the worker loop running. Locks taken inside are released by their deferred unlocks while the panic unwinds.
+- **Regression tests**: `TestGenerateScheduleWithClashingStoredScheduleFailsTheRequest` and
+  `TestGenerateScheduleWorkerSurvivesPanics` in [`Routes/RoutesV1/SchedulePost_test.go`](../Routes/RoutesV1/SchedulePost_test.go).
+  They use in-memory storage from [`Tests/MemoryPersistence`](../Tests/MemoryPersistence/MemoryPersistence.go).
 
-### V2. Generation crashes the process when the schedule is longer than expected
+### V2. Generation crashed the process when the stored schedule's length did not match the curricula (fixed)
 
 - **Where**: `HorizontalValidation` always appends a section-count error, even when filtered to one department
   ([`ValidateIndividual.go#L215-L222`](../GeneticAlgorithm/ValidateIndividual.go#L215-L222)). The mutation phase treats
   any horizontal error as an impossible state and calls `log.Panicf`
-  ([`GeneticAlgorithm.go#L320-L324`](../GeneticAlgorithm/GeneticAlgorithm.go#L320-L324)).
-- **Reproduced**: after V4 (192 → 208 stored sections), `POST /v1/generate_schedule` for DAS, semester 0:
+  ([`GeneticAlgorithm.go#L333-L337`](../GeneticAlgorithm/GeneticAlgorithm.go#L333-L337)). A **shorter** schedule
+  crashed even earlier: `GenerateEncodingResourceFromUniTimeTable` indexed past its end (`IndividualIterator.go:141`)
+  before the GA started.
+- **Reproduced** (before the fix): after V4 (192 → 208 stored sections), `POST /v1/generate_schedule` for DAS, semester 0:
 
   ```text
   OPPSv1!  THERE IS SOMETHING WRONG (HORIZONTAL VALIDATION) - RANDOM MUTATION INDEX [1]
   panic: ... GeneticAlgorithm/GeneticAlgorithm.go:323
   ```
 
-- **Fix direction**: check the length once in `encode_schedule` and fail the request cleanly; turn the in-loop
-  assertions into returned errors.
+  The regression test reproduced the shorter case as `index out of range [1] with length 1`.
+- **Fix**: right after loading the stored schedule, `encode_schedule` compares its length with
+  `GetTotalNumberOfSections`. On a mismatch it ends the request with `internal server error`
+  (`indexing error, the stored 1st semester schedule has 208 section timetables but the curriculums define 192
+  sections, …`) without running the GA or saving anything. `RunGeneticAlgorithm` checks the same precondition and
+  returns an error instead of panicking. What causes the mismatch in the first place (V3, V4) is **not** fixed.
+- **Regression tests**: `TestGenerateScheduleWithWrongSectionCountFailsTheRequest` (longer and shorter) in
+  [`Routes/RoutesV1/SchedulePost_test.go`](../Routes/RoutesV1/SchedulePost_test.go), and
+  `TestRunGeneticAlgorithmRejectsBaseScheduleWithWrongSectionCount` in
+  [`GeneticAlgorithm/GeneticAlgorithm_test.go`](../GeneticAlgorithm/GeneticAlgorithm_test.go).
 
 ### V3. A semester dropping to 0 sections misaligns the rest of the schedule
 
@@ -104,7 +122,8 @@ code allows.
   stored curriculum has the same ID. Re-indexing then finds no existing chunk and appends the body's sections, saves all
   three semester schedules, and only afterwards calls `UpdateCurriculum`, which fails.
 - **Reproduced**: `PATCH` with `CurriculumID: 999` → `400 error UpdateCurriculum(): curriculum 999 … does not exist`,
-  while `univ-sem-1.sched` grew from **192 to 208** sections. That state then triggers V2.
+  while `univ-sem-1.sched` grew from **192 to 208** sections. That state used to crash the next generation (V2);
+  generation now refuses it with an indexing error, and the phantom sections stay until the schedules are reset.
 - **Fix direction**: look the curriculum up first and answer `404`; save schedules only after the resource write succeeds.
 
 ### V5. A failed subject move damages the cached schedule
@@ -133,8 +152,9 @@ pass of `target_instructor_loop` takes the next candidate by index:
    Reproduced (direct call, designated `[2, 9999]`, no free day for a 12-hour block):
    `runtime error: index out of range [1] with length 1`.
 
-Inside the worker either panic ends the process. `estimate_resources` would warn about missing instructor hours in
-case 1, but nothing stops the request. The sample data is not affected.
+Inside the worker either panic used to end the process. Since the V1 fix, the worker's panic guard turns it into an
+`internal server error` for that request, but the department still cannot be generated. `estimate_resources` would
+warn about missing instructor hours in case 1, but nothing stops the request. The sample data is not affected.
 
 - **Fix direction**: bound the loop by `len(specialized_instructors)` / `len(instructors)` and return the existing
   `not enough instructors` error when the list is empty or exhausted.
@@ -160,15 +180,15 @@ case 1, but nothing stops the request. The sample data is not affected.
 
 | ID | Finding | Where |
 |---|---|---|
-| R1 | Read errors for rooms, curricula or departments at the start of `encode_schedule` call `log.Fatal`, which exits the process. The code after it, which marks queued items as failed, never runs. A short MongoDB outage during a generation request stops the server. | [`SchedulePost.go#L143`](../Routes/RoutesV1/SchedulePost.go#L143), `#L174`, `#L205` |
-| R10a | `previous_fitness` is never updated, so the best schedule of **every** generation is saved and cached (up to 96 writes per request), not only on improvement as the comment says. It works as a live preview for the frontend. | [`SchedulePost.go#L413-L448`](../Routes/RoutesV1/SchedulePost.go#L413-L448) |
-| R10b | A request for department `0` is popped and skipped without a status update, so it shows `on queue` forever. | [`SchedulePost.go#L291-L293`](../Routes/RoutesV1/SchedulePost.go#L291-L293) |
+| R1 | Read errors for rooms, curricula or departments at the start of `encode_schedule` call `log.Fatal`, which exits the process. The code after it, which marks queued items as failed, never runs. A short MongoDB outage during a generation request stops the server. | [`SchedulePost.go#L197`](../Routes/RoutesV1/SchedulePost.go#L197), `#L228`, `#L259` |
+| R10a | `previous_fitness` is never updated, so the best schedule of **every** generation is saved and cached (up to 96 writes per request), not only on improvement as the comment says. It works as a live preview for the frontend. | [`SchedulePost.go#L497-L532`](../Routes/RoutesV1/SchedulePost.go#L497-L532) |
+| R10b | A request for department `0` is popped and skipped without a status update, so it shows `on queue` forever. | [`SchedulePost.go#L346-L348`](../Routes/RoutesV1/SchedulePost.go#L346-L348) |
 | R10c | After a lecture + lab subject's second block fails, the next "candidate instructor" iteration still uses the first block's instructor (`selected_instructor` is never reset). | [`GenerateIndividual.go#L380-L388`](../GeneticAlgorithm/GenerateIndividual.go#L380-L388) |
 | R10d | The nudge operators treat any slot with the same `(subject, instructor, room)` as "part of this block". If a subject's two blocks share a room and an instructor on one day, which can only happen for gym subjects with both lecture and lab hours, a nudge can overwrite the other block and corrupt the room counters, which ends in a panic. The sample data has no such subject. | [`RandomMutation.go#L346-L364`](../GeneticAlgorithm/RandomMutation.go#L346-L364), `#L512-L518` |
 | R10e | Every operator seeds its own RNG with `time.Now().UnixMilli()`. Calls within the same millisecond make correlated choices. | e.g. [`GenerateIndividual.go#L61`](../GeneticAlgorithm/GenerateIndividual.go#L61), [`RandomMutation.go#L29`](../GeneticAlgorithm/RandomMutation.go#L29) |
-| R10f | Tournament pairing requires an even population (`pop[i+1]`). | [`GeneticAlgorithm.go#L214-L227`](../GeneticAlgorithm/GeneticAlgorithm.go#L214-L227) |
+| R10f | Tournament pairing requires an even population (`pop[i+1]`). | [`GeneticAlgorithm.go#L227-L240`](../GeneticAlgorithm/GeneticAlgorithm.go#L227-L240) |
 | R10g | Subjects with 0 + 0 hours, or a single block longer than 24 slots, can never be recorded and make every generation of that department fail. `subject_add` does not validate hours. | [`GenerateIndividual.go#L679-L711`](../GeneticAlgorithm/GenerateIndividual.go#L679-L711) |
-| R10h | The fitness sort recomputes both fitnesses in every comparison (about 150 ms per generation for TED). | [`GeneticAlgorithm.go#L431-L435`](../GeneticAlgorithm/GeneticAlgorithm.go#L431-L435) |
+| R10h | The fitness sort recomputes both fitnesses in every comparison (about 150 ms per generation for TED). | [`GeneticAlgorithm.go#L444-L448`](../GeneticAlgorithm/GeneticAlgorithm.go#L444-L448) |
 
 ### Resources and schedules
 
@@ -241,6 +261,9 @@ All experiments ran on the development machine with Go 1.25.1, **outside the rep
 3. Handlers were registered on a `gin` engine with `gin.Recovery()` and JSON persistence, the same way `main.go` and
    `main_test.go` wire them, and were called through `httptest`.
 4. After the runs, `git status` in `TuneTableBackend` was clean.
+
+The V1 and V2 rows below show the behaviour **before** their fixes. Those two now have permanent regression tests that
+need no sample data (see their sections), and putting either bug back makes its test fail.
 
 | Probe | Steps | Observed |
 |---|---|---|

@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"reflect"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -112,7 +113,7 @@ func RequestGenerateSchedule(ctx *gin.Context) {
 // under request_gen_sched_mutex, so a request queued during shutdown is never lost.
 func run_schedule_generation_worker() {
 	for {
-		encode_schedule()
+		encode_schedule_recovering()
 
 		request_gen_sched_mutex.Lock()
 
@@ -126,10 +127,64 @@ func run_schedule_generation_worker() {
 	}
 }
 
+// the request encode_schedule is working on, so a recovered panic can be reported on it.
+//
+// only the worker goroutine reads or writes it, and request_gen_sched_mutex orders one worker after the other.
+var current_sched_gen_request *RouteGlobals.DeptSchedGenKey
+
+// runs encode_schedule and turns a panic into an "internal server error" result, so a bug or bad
+// data in one request cannot end the whole backend process. Every lock taken inside is released
+// by its deferred unlock while the panic unwinds.
+//
+// if no request was being processed (the panic happened before one was taken from the queue),
+// every queued request is failed instead, so the worker cannot retry the same panic forever.
+func encode_schedule_recovering() {
+	defer func() {
+		recovered := recover()
+
+		if recovered == nil {
+			return
+		}
+
+		log.Printf("encode_schedule: [panic-recovered] %v\n%s", recovered, debug.Stack())
+
+		failed_result := RouteGlobals.SchedGenResult{
+			Status:  RouteGlobals.SchedGenStatusInternalError,
+			Message: fmt.Sprintf("schedule generation stopped because of an internal error: %v", recovered),
+		}
+
+		if current_sched_gen_request != nil {
+			RouteGlobals.SetDeptSchedGenResult(*current_sched_gen_request, failed_result)
+			current_sched_gen_request = nil
+			return
+		}
+
+		for {
+			department_to_encode, semester_to_encode, err_pop_from_queue := RouteGlobals.PopDepartmentToEncodeFromSchedGenQueue()
+
+			if err_pop_from_queue != nil {
+				return // queue is empty
+			}
+
+			for department_id := range department_to_encode {
+				RouteGlobals.SetDeptSchedGenResult(
+					RouteGlobals.DeptSchedGenKey{DepartmentID: department_id, Semester: semester_to_encode},
+					failed_result,
+				)
+			}
+		}
+	}()
+
+	encode_schedule()
+}
+
 // processes every department and semester in the schedule generation queue.
 //
-// only call this from run_schedule_generation_worker, which owns IsGeneratingSchedule.
+// only call this through encode_schedule_recovering, from run_schedule_generation_worker,
+// which owns IsGeneratingSchedule.
 func encode_schedule() {
+	current_sched_gen_request = nil
+
 	RouteGlobals.ReindexUniSchedMutex.Lock()
 	defer RouteGlobals.ReindexUniSchedMutex.Unlock()
 
@@ -271,6 +326,7 @@ func encode_schedule() {
 queue_pop_loop:
 	for {
 		start := time.Now()
+		current_sched_gen_request = nil
 
 		// get the first department in the queue that requested to generate a schedule for a specific semester
 
@@ -291,6 +347,8 @@ queue_pop_loop:
 		if department_id <= 0 {
 			continue // a sanity check, don't generate schedules for department id that is less than 1
 		}
+
+		current_sched_gen_request = &RouteGlobals.DeptSchedGenKey{DepartmentID: department_id, Semester: semester_to_encode}
 
 		log.Println("encode_schedule: pop latest task from scedule generation request queue")
 
@@ -315,7 +373,7 @@ queue_pop_loop:
 						"error base obtaining university schedule for %s %s, caused by : %s",
 						dept_id_to_department[department_id].Name,
 						Curriculum.SEMESTER_INDEX_NAME[semester_to_encode],
-						err_gen_encoding_resource.Error(),
+						err_obtain_uni_sched_no_ctx.Error(),
 					),
 				},
 			)
@@ -324,8 +382,35 @@ queue_pop_loop:
 				"encode_schedule: error obtaining base university schedule for %s %s, caused by : %s",
 				dept_id_to_department[department_id].Name,
 				Curriculum.SEMESTER_INDEX_NAME[semester_to_encode],
-				err_gen_encoding_resource.Error(),
+				err_obtain_uni_sched_no_ctx.Error(),
 			)
+
+			continue
+		}
+
+		// the base schedule must hold exactly one week time table per section of the curriculums,
+		// otherwise every section reads another section's time table, and the genetic algorithm
+		// either indexes past the end (shorter schedule) or stops on an assertion (longer schedule).
+
+		expected_sections := Curriculum.GetTotalNumberOfSections(curriculums, semester_to_encode)
+
+		if len(university_schedule) != expected_sections {
+			index_error_msg := fmt.Sprintf(
+				"indexing error, the stored %s schedule has %d section timetables but the curriculums define %d sections, "+
+					"the schedule generation for %s was not started so the stored schedules stay unchanged, please contact the developers",
+				Curriculum.SEMESTER_INDEX_NAME[semester_to_encode], len(university_schedule), expected_sections,
+				dept_id_to_department[department_id].Name,
+			)
+
+			RouteGlobals.SetDeptSchedGenResult(
+				RouteGlobals.DeptSchedGenKey{DepartmentID: department_id, Semester: semester_to_encode},
+				RouteGlobals.SchedGenResult{
+					Status:  RouteGlobals.SchedGenStatusInternalError,
+					Message: index_error_msg,
+				},
+			)
+
+			log.Printf("encode_schedule: [index-mismatch] %s", index_error_msg)
 
 			continue
 		}

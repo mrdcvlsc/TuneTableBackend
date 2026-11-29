@@ -12,7 +12,8 @@ It complements, and does not replace, the existing user-facing docs:
 | [`../standard.md`](../standard.md) | Naming conventions |
 
 > [!NOTE]
-> Written against commit `e9021b5` (`main`, 2026-11-29). Line references (`file.go#L123`) point at that commit.
+> Written against commit `e9021b5` (`main`, 2026-11-29) and updated for the V1/V2 process-crash fixes.
+> Line references (`file.go#L123`) point at the code as of those fixes.
 > Claims marked **verified** were reproduced by running the code against a throw-away copy of the sample data
 > (see [chapter 5](05-findings-and-risks.md#how-the-findings-were-verified)); everything else comes from reading the source.
 
@@ -68,7 +69,7 @@ flowchart LR
 | One time slot on disk | 6 bytes: `SubjectID`, `InstructorID`, `RoomID` as little-endian `uint16` (0 = empty) | [`Schedule/UniTimeTables.go#L36`](../Schedule/UniTimeTables.go#L36) |
 | One section's week | 144 × 6 = **864 bytes** | same |
 | Semesters | `0` 1st, `1` 2nd, `2` mid-year (`SUPPORTED_SEMESTERS = 3`) | [`Resources/Curriculum/Curriculum.go#L32`](../Resources/Curriculum/Curriculum.go#L32) |
-| GA parameters | population **200**, **32** generations, up to **3** attempts per request | [`Routes/RoutesV1/SchedulePost.go#L19-L21`](../Routes/RoutesV1/SchedulePost.go#L19-L21) |
+| GA parameters | population **200**, **32** generations, up to **3** attempts per request | [`Routes/RoutesV1/SchedulePost.go#L20-L22`](../Routes/RoutesV1/SchedulePost.go#L20-L22) |
 | Fitness range | `-24` (empty week) up to `+19` (perfect week) | [`GeneticAlgorithm/FitnessFunction.go`](../GeneticAlgorithm/FitnessFunction.go) |
 | Generation concurrency | one queue, one worker goroutine, one department and semester at a time | [`RouteGlobals/GenerateScheduleTaskQueue.go`](../RouteGlobals/GenerateScheduleTaskQueue.go) |
 | Sample data | 5 departments (incl. General), 12 curricula, 290 subjects, 89 instructors, 107 rooms; 192 / 184 / 24 sections in semesters 0 / 1 / 2 | `TuneTableTemporaryData/` |

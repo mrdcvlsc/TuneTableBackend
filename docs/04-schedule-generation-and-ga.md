@@ -99,15 +99,19 @@ schedule itself, which is saved after every generation so the frontend can redra
 
 ## 4.3 Queue, worker and status lifecycle
 
-[`RoutesV1/SchedulePost.go#L33-L127`](../Routes/RoutesV1/SchedulePost.go#L33-L127),
+[`RoutesV1/SchedulePost.go#L34-L128`](../Routes/RoutesV1/SchedulePost.go#L34-L128),
 [`RouteGlobals/GenerateScheduleTaskQueue.go`](../RouteGlobals/GenerateScheduleTaskQueue.go):
 
 - **Push** rejects a `(department, semester)` pair that is already queued. The route then answers with status `100`,
   which Go sends as an informational response followed by `200`.
 - **Start**: under `request_gen_sched_mutex`, if `IsGeneratingSchedule` is false it is set to true and the worker starts.
-- **Worker**: `for { encode_schedule(); lock; if queue empty { IsGeneratingSchedule = false; unlock; return }; unlock }`.
+- **Worker**: `for { encode_schedule_recovering(); lock; if queue empty { IsGeneratingSchedule = false; unlock; return }; unlock }`.
   `encode_schedule` itself loops until the queue is empty, so the outer loop only matters for requests that arrive
   between the inner loop finishing and the mutex being taken.
+- **Panic guard**: `encode_schedule_recovering` runs `encode_schedule` under a `recover`. A panic is logged with its
+  stack trace and fails the request being processed with `internal server error`. If no request had been taken yet,
+  every queued request is failed instead, so a panic before the first pop cannot repeat forever. The worker then
+  carries on with the queue. Deferred unlocks release every lock while the panic unwinds.
 - One `(department, semester)` is processed at a time; requests from different departments wait in FIFO order.
 
 ```mermaid
@@ -128,7 +132,7 @@ stateDiagram-v2
     IP --> IP : each generation updates the message
     IP --> OK : schedule passed all checks and was saved
     IP --> FA : GA error, nil or empty result, or invalid result on the 3rd attempt
-    IP --> IE : base schedule, encoding resource or save error
+    IP --> IE : base schedule unreadable, clashing or wrong length, encoding resource or save error, recovered panic
     OK --> IE : a later run for another department broke this schedule
     OK --> NS : clear_department_schedules
     FA --> NS : clear_department_schedules
@@ -140,7 +144,7 @@ without updating the status.
 
 ## 4.4 The orchestrator: `encode_schedule`
 
-[`RoutesV1/SchedulePost.go#L132-L824`](../Routes/RoutesV1/SchedulePost.go#L132-L824). It holds `ReindexUniSchedMutex` for
+[`RoutesV1/SchedulePost.go#L184-L908`](../Routes/RoutesV1/SchedulePost.go#L184-L908). It holds `ReindexUniSchedMutex` for
 its whole run, so no curriculum, room-delete, move or clear request can change schedules while it works.
 
 ```mermaid
@@ -154,8 +158,10 @@ flowchart TD
     Z -- yes --> P
     Z -- no --> IPS["status: in progress"]
     IPS --> OB["base = ObtainUniversityScheduleNoContextNoHorizontalValidation(S)"]
-    OB -- error --> BUG(["status: internal error<br/>(message uses a nil error: panic, see ch. 5)"])
-    OB --> ER["base_resource = GenerateEncodingResourceFromUniTimeTable(base)"]
+    OB -- "error (e.g. a clash)" --> IE0(["status: internal error<br/>with the load error, next"])
+    OB --> LEN{"len(base) == sections<br/>in the curricula?"}
+    LEN -- no --> IDX(["status: internal error<br/>'indexing error', next"])
+    LEN -- yes --> ER["base_resource = GenerateEncodingResourceFromUniTimeTable(base)"]
     ER -- error --> IE1([status: internal error, next])
     ER --> OTH["record HorizontalValidation result of every OTHER department"]
     OTH --> TRY{"attempt < 3"}
@@ -175,7 +181,12 @@ flowchart TD
     SUC --> P
 ```
 
-Inside an attempt, the per-generation callback ([`#L423-L487`](../Routes/RoutesV1/SchedulePost.go#L423-L487)):
+The two checks after loading the base schedule were added for the process-crash bugs V1 and V2
+([chapter 5](05-findings-and-risks.md#52-verified-issues)). A schedule with a clash, or one whose length no longer
+matches the curricula, now fails the request without running the GA or saving anything. Any other panic in this
+flow is caught by the panic guard described in [4.3](#43-queue-worker-and-status-lifecycle).
+
+Inside an attempt, the per-generation callback ([`#L507-L571`](../Routes/RoutesV1/SchedulePost.go#L507-L571)):
 
 1. Measures the **department** fitness of the generation's best individual.
 2. Appends it, and the university fitness, to the two progression arrays.
@@ -201,10 +212,12 @@ but they are not the final result.
 
 ### Algorithm
 
-[`GeneticAlgorithm/GeneticAlgorithm.go#L29-L513`](../GeneticAlgorithm/GeneticAlgorithm.go#L29-L513):
+[`GeneticAlgorithm/GeneticAlgorithm.go#L29-L526`](../GeneticAlgorithm/GeneticAlgorithm.go#L29-L526):
 
 ```text
 RunGeneticAlgorithm(base, P = 200, G = 32):
+    if len(base) != sections in the curricula:     // precondition, checked first
+        return error
     pop[0] = Encode(base)                          // repair the stored schedule, up to 512 tries
     while len(pop) < P:                            // genesis
         x = copy(base); ClearDepartmentSchedule(x, D)
@@ -309,7 +322,7 @@ Measured: about **0.5 ms** to fill all 32 DIT sections of semester 0 (median of 
 
 ## 4.7 Initial population
 
-[`GeneticAlgorithm.go#L65-L180`](../GeneticAlgorithm/GeneticAlgorithm.go#L65-L180)
+[`GeneticAlgorithm.go#L78-L193`](../GeneticAlgorithm/GeneticAlgorithm.go#L78-L193)
 
 - **Individual 0** is the stored schedule, repaired: `Encode(base, base_resource)` keeps every existing placement of
   department `D` and only adds what is missing (new sections, new subjects). Up to 512 attempts, because each attempt
@@ -321,7 +334,7 @@ Measured: 200 individuals for TED (80 sections) in **0.36 s**; 60 individuals fo
 
 ## 4.8 Selection and elitism
 
-[`GeneticAlgorithm.go#L210-L227`](../GeneticAlgorithm/GeneticAlgorithm.go#L210-L227)
+[`GeneticAlgorithm.go#L223-L240`](../GeneticAlgorithm/GeneticAlgorithm.go#L223-L240)
 
 - Positions `1 … P-1` are shuffled; position 0 (the best of the previous generation) stays put.
 - **Binary tournament over adjacent pairs**: `(0,1), (2,3), …`; the winner has the higher department fitness
@@ -397,7 +410,7 @@ A nudge can create a lunch gap, move a class out of the evening, or empty a day.
 
 ## 4.11 Repair and invariant checks
 
-The mutation phase is wrapped in assertions ([`GeneticAlgorithm.go#L306-L421`](../GeneticAlgorithm/GeneticAlgorithm.go#L306-L421)):
+The mutation phase is wrapped in assertions ([`GeneticAlgorithm.go#L319-L434`](../GeneticAlgorithm/GeneticAlgorithm.go#L319-L434)):
 
 ```mermaid
 flowchart LR
@@ -418,8 +431,10 @@ flowchart LR
 
 - Mutations only move blocks, so the repair normally has nothing to add. It mostly re-checks that every subject can
   still be accounted for, and rebuilds the flattened resource maps.
-- These `log.Panicf` calls are intended as assertions, but they run inside the worker goroutine. When one fires, the
-  whole backend process exits ([chapter 5](05-findings-and-risks.md)).
+- These `log.Panicf` calls are intended as assertions, and they run inside the worker goroutine. When one fires, the
+  worker's panic guard fails the request with `internal server error` and logs the stack trace. Before the V2 fix, a
+  stored schedule of the wrong length tripped the horizontal assertion and ended the whole process
+  ([chapter 5](05-findings-and-risks.md#52-verified-issues)).
 
 ## 4.12 Fitness function
 

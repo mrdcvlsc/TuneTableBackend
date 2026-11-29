@@ -502,7 +502,7 @@ No `GET` route calls `IsAuthSuccess`, so with `AUTH=enable` reads are still open
 | Primitive | Declared in | Guards | Taken by |
 |---|---|---|---|
 | `IsGeneratingSchedule atomic.Bool` | [`RouteGlobals/Schedules.go#L15`](../RouteGlobals/Schedules.go#L15) | "a worker is running" | Set by `RequestGenerateSchedule`, cleared by the worker; read by write routes to fail fast with `403`, and by `/v1/gen_status`. |
-| `request_gen_sched_mutex` | [`RoutesV1/SchedulePost.go#L26`](../Routes/RoutesV1/SchedulePost.go#L26) | enqueue + start vs "queue empty, stop" | `RequestGenerateSchedule`, `run_schedule_generation_worker`. Prevents a request from being queued just as the worker exits. |
+| `request_gen_sched_mutex` | [`RoutesV1/SchedulePost.go#L27`](../Routes/RoutesV1/SchedulePost.go#L27) | enqueue + start vs "queue empty, stop" | `RequestGenerateSchedule`, `run_schedule_generation_worker`. Prevents a request from being queued just as the worker exits. |
 | `ReindexUniSchedMutex` | [`RouteGlobals/Schedules.go#L17`](../RouteGlobals/Schedules.go#L17) | the content and length of stored semester schedules | Held for the **whole** `encode_schedule` run, and by every route that re-indexes or edits schedules. |
 | `scheduleCache.rw_mutex` | [`RouteGlobals/Schedules.go#L21-L24`](../RouteGlobals/Schedules.go#L21-L24) | the three cached slice headers | `Get/SetCachedUniversitySchedule`. It does **not** protect the slots inside a cached slice. |
 | `rw_queue_mutex` | [`GenerateScheduleTaskQueue.go#L90`](../RouteGlobals/GenerateScheduleTaskQueue.go#L90) | the queue slice | push, pop, is-empty |
@@ -529,8 +529,8 @@ What is **not** synchronised:
 | Bad query parameter | `400` with a plain-text message from the `IsValid*` helpers ([`ParameterValidation.go`](../Routes/RoutesV1/ParameterValidation.go)). The handler returns immediately. |
 | Storage error | Usually `500` plain text; some writes report storage failures as `400`. |
 | Panic inside a request handler | gin `Recovery` logs the stack trace and answers `500` with an empty body. The process survives. |
-| Panic inside the generation worker | **Not recovered.** The whole process exits (verified, see chapter 5). |
-| Read failure at the start of `encode_schedule` | `log.Fatal` → the process exits ([`SchedulePost.go#L143`](../Routes/RoutesV1/SchedulePost.go#L143), `#L174`, `#L205`). |
+| Panic inside the generation worker | Recovered by `encode_schedule_recovering`: the stack trace is logged, the request being processed (or, if none was taken yet, every queued request) gets `internal server error`, and the worker keeps running. Before the V1/V2 fixes it ended the process (see chapter 5). |
+| Read failure at the start of `encode_schedule` | `log.Fatal` → the process exits ([`SchedulePost.go#L197`](../Routes/RoutesV1/SchedulePost.go#L197), `#L228`, `#L259`). |
 | Generation outcome | Never returned to the original request; stored as a `SchedGenResult` that clients poll. |
 
 Logging uses the standard `log` and `fmt` packages with free-form, bracketed tags such as `encode_schedule: [retrying]`. There are no log levels apart from `LOG_MODE=verbose`. Several handlers print request bodies with `Utils.PrettyPrint`, including login forms (see chapter 5).

@@ -38,6 +38,19 @@ func RunGeneticAlgorithm(
 	cb_fn_generation func(generation int, generation_fittest_sched Schedule.UniTimeTables, fitness float64),
 ) (Schedule.UniTimeTables, *EncodingResource, error) {
 
+	// everything below walks the schedule with IterateSectionsWeekSchedule, which assumes exactly
+	// one week time table per section of the curriculums: a shorter base schedule would index past
+	// its end and a longer one would fail the validation asserts of the mutation step.
+
+	expected_sections := Curriculum.GetTotalNumberOfSections(curriculums, selected_semester)
+
+	if len(base_uni_sched) != expected_sections {
+		return nil, nil, fmt.Errorf(
+			"the base university schedule has %d section timetables, but the curriculums define %d sections for semester index %d",
+			len(base_uni_sched), expected_sections, selected_semester,
+		)
+	}
+
 	rng := rand.New(rand.NewSource(time.Now().UnixMilli()))
 
 	department_id := uint16(0)

@@ -131,6 +131,11 @@ test:
 
 	go clean -testcache && go test -run Test ./Utils -timeout 0
 
+	echo "running schedule generation regression tests (in-memory storage, no sample data needed)"
+
+	go clean -testcache && go test -run Test ./Routes/RoutesV1 -timeout 0
+	go clean -testcache && go test -run TestRunGeneticAlgorithmRejectsBaseScheduleWithWrongSectionCount ./GeneticAlgorithm -timeout 0
+
 testv:
 	go clean -testcache
 	go test ./... -v -p 1 -timeout 0
@@ -198,6 +203,11 @@ gh_test_local:
 	go clean -testcache && go test -run Test ./Tests/schedule_datastructure_basic -timeout 0
 	
 	go clean -testcache && go test -run Test ./Utils -timeout 0
+
+	@echo "running schedule generation regression tests (in-memory storage, no sample data needed)"
+
+	go clean -testcache && go test -run Test ./Routes/RoutesV1 -timeout 0
+	go clean -testcache && go test -run TestRunGeneticAlgorithmRejectsBaseScheduleWithWrongSectionCount ./GeneticAlgorithm -timeout 0
 
 gh_i_test_local:
 	@echo "running integration tests"
